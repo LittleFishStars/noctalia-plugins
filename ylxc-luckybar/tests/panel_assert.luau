@@ -37,6 +37,22 @@ eq(headerImage.props.height, 40, "header icon is larger than bar icon")
 ok(headerImage.props.width >= 80, "header icon keeps aspect ratio")
 contains(headerSvg, "A 8.700 8.700", "header icon has battery ring")
 contains(headerSvg, "translate(", "header icon includes composed geometry")
+-- 标题图标水平居中：左占位 84、中间 flexGrow=1 居中容器、右侧按钮组
+local headerRow = findNode(panels.tree, function(n)
+    return n.type == "row"
+        and #n.children == 3
+        and n.children[1].type == "box"
+        and n.children[1].props.width == 84
+        and n.children[2].type == "row"
+        and n.children[2].props.justify == "center"
+        and n.children[3].type == "row"
+        and #n.children[3].children == 2
+end)
+ok(headerRow ~= nil, "header row centers the large icon")
+eq(headerRow.children[2].children[1].type, "image", "centered cell holds the header icon")
+eq(headerRow.children[2].props.flexGrow, 1, "center cell expands")
+eq(headerRow.children[3].children[1].props.glyph, "refresh", "refresh button on right")
+eq(headerRow.children[3].children[2].props.glyph, "close", "close button on right")
 contains(text, "CPU", "panel cpu")
 contains(text, "12%", "panel cpu value")
 contains(text, "Memory", "panel memory")

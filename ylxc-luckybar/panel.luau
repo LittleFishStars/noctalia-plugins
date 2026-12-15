@@ -744,11 +744,11 @@ render = function()
     end
 
     -- ── 总装 ──
-    -- 标题：大号合成图标（不再显示 LuckyBar 文字）
+    -- 标题：大号合成图标，水平居中在面板顶部；刷新/关闭在右侧
     local headerPath, headerW, headerH = buildHeaderIcon(s)
-    local headerChildren = {}
+    local iconChild
     if headerPath ~= nil then
-        headerChildren[#headerChildren + 1] = ui.image({
+        iconChild = ui.image({
             key = "header-icon:" .. headerPath,
             path = headerPath,
             width = headerW,
@@ -756,25 +756,31 @@ render = function()
             fit = "contain",
         })
     else
-        headerChildren[#headerChildren + 1] = ui.glyph({ name = "activity", size = 24, color = "primary" })
+        iconChild = ui.glyph({ name = "activity", size = 24, color = "primary" })
     end
-    headerChildren[#headerChildren + 1] = ui.spacer({ flexGrow = 1 })
-    headerChildren[#headerChildren + 1] = ui.button({
-        glyph = "refresh",
-        variant = "ghost",
-        tooltip = lb.tr("panel_refresh", "Refresh"),
-        onClick = function()
-            refreshAll()
-        end,
-    })
-    headerChildren[#headerChildren + 1] = ui.button({
-        glyph = "close",
-        variant = "ghost",
-        tooltip = lb.tr("panel_close", "Close"),
-        onClick = function()
-            panel.close()
-        end,
-    })
+    local headerChildren = {
+        -- 左侧留出与右侧按钮组等宽的空位，让大图标真正居中
+        ui.box({ width = 84, height = 38 }),
+        ui.row({ flexGrow = 1, justify = "center", align = "center" }, { iconChild }),
+        ui.row({ gap = 8, align = "center" }, {
+            ui.button({
+                glyph = "refresh",
+                variant = "ghost",
+                tooltip = lb.tr("panel_refresh", "Refresh"),
+                onClick = function()
+                    refreshAll()
+                end,
+            }),
+            ui.button({
+                glyph = "close",
+                variant = "ghost",
+                tooltip = lb.tr("panel_close", "Close"),
+                onClick = function()
+                    panel.close()
+                end,
+            }),
+        }),
+    }
 
     local sections = {}
     sections[#sections + 1] = ui.column({ gap = 10, align = "stretch" }, {
