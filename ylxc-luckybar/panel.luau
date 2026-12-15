@@ -246,10 +246,9 @@ local function metric(opts)
     local color = opts.color or "on_surface"
     local rowChildren = {}
     rowChildren[#rowChildren + 1] = ui.glyph({ name = opts.glyph, size = 14, color = color })
-    rowChildren[#rowChildren + 1] = ui.label({
-        text = opts.label,
-        width = 66,
-        maxLines = 1,
+    -- 名称放进定宽容器，保证所有指标的占用条起点对齐
+    rowChildren[#rowChildren + 1] = ui.row({ width = 70, align = "center" }, {
+        ui.label({ text = opts.label, maxLines = 1 }),
     })
     if type(opts.progress) == "number" then
         rowChildren[#rowChildren + 1] = ui.progress({
@@ -334,15 +333,6 @@ render = function()
         })
     end
 
-    local rx = tonumber(net.rxBytesPerSec) or 0
-    local tx = tonumber(net.txBytesPerSec) or 0
-    metrics[#metrics + 1] = metric({
-        glyph = "arrows-down-up",
-        label = lb.tr("panel_network", "Network"),
-        value = string.format("↓ %s/s  ↑ %s/s", lb.rate(rx), lb.rate(tx)),
-        color = "on_surface",
-    })
-
     if battery ~= nil then
         local percent = lb.round(tonumber(battery.percent) or 0)
         local bColor = lb.batteryColor(battery, "on_surface", lb.GREEN, lb.RED)
@@ -354,6 +344,29 @@ render = function()
             progress = percent / 100,
         })
     end
+
+    -- 屏幕亮度（与栏上音量点颜色同源）
+    local brightness = tonumber(s.brightness)
+    if brightness ~= nil then
+        local pct = lb.round(lb.clamp(brightness, 0, 1) * 100)
+        metrics[#metrics + 1] = metric({
+            glyph = "sun",
+            label = lb.tr("panel_brightness", "Brightness"),
+            value = string.format("%d%%", pct),
+            color = "primary",
+            progress = lb.clamp(brightness, 0, 1),
+        })
+    end
+
+    -- 网络放最后
+    local rx = tonumber(net.rxBytesPerSec) or 0
+    local tx = tonumber(net.txBytesPerSec) or 0
+    metrics[#metrics + 1] = metric({
+        glyph = "arrows-down-up",
+        label = lb.tr("panel_network", "Network"),
+        value = string.format("↓ %s/s  ↑ %s/s", lb.rate(rx), lb.rate(tx)),
+        color = "on_surface",
+    })
 
     -- ── 音量 ──
     local volumeChildren = {}

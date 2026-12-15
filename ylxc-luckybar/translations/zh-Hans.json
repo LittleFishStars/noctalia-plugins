@@ -7,6 +7,7 @@
   "battery_unknown": "未知",
   "panel_active": "当前使用",
   "panel_battery": "电池",
+  "panel_brightness": "亮度",
   "panel_close": "关闭",
   "panel_connect_failed": "连接失败",
   "panel_connected": "已连接",
