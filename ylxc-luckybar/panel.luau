@@ -14,6 +14,8 @@
 local lb = require("./lib/luckybar.luau")
 
 local open = false
+local outputsExpanded = true
+local wifiExpanded = true
 local snap = {}
 local wifiList = {}
 local wifiLoading = false
@@ -390,15 +392,31 @@ render = function()
     })
     volumeChildren[#volumeChildren + 1] = ui.row({ gap = 8, align = "center" }, volumeRow)
 
-    volumeChildren[#volumeChildren + 1] = ui.label({
-        text = lb.tr("panel_outputs", "Output devices"),
-        color = "on_surface_variant",
-        fontSize = 11,
+    local outputsLabel = lb.tr("panel_outputs", "Output devices")
+    if #sinks > 0 then
+        outputsLabel = string.format("%s · %d", outputsLabel, #sinks)
+    end
+    volumeChildren[#volumeChildren + 1] = ui.row({
+        key = "toggle-outputs",
+        gap = 6,
+        align = "center",
+        paddingV = 2,
+        onClick = function()
+            outputsExpanded = not outputsExpanded
+            maybeRender()
+        end,
+    }, {
+        ui.glyph({
+            name = outputsExpanded and "chevron-down" or "chevron-right",
+            size = 14,
+            color = "on_surface_variant",
+        }),
+        ui.label({ text = outputsLabel, color = "on_surface_variant", fontSize = 11 }),
     })
-    if #sinks == 0 then
+    if outputsExpanded and #sinks == 0 then
         local emptyText = sinksLoading and lb.tr("panel_loading", "Loading…") or lb.tr("panel_no_outputs", "No audio output found")
         volumeChildren[#volumeChildren + 1] = ui.label({ text = emptyText, color = "on_surface_variant" })
-    else
+    elseif outputsExpanded then
         for _, sink in ipairs(sinks) do
             local active = sink.name == defaultSink
             local rowChildren = {}
@@ -434,7 +452,7 @@ render = function()
             }, rowChildren)
         end
     end
-    if audioError ~= nil and audioError ~= "" then
+    if outputsExpanded and audioError ~= nil and audioError ~= "" then
         volumeChildren[#volumeChildren + 1] = ui.label({ text = audioError, color = "error", fontSize = 11 })
     end
 
@@ -459,6 +477,29 @@ render = function()
         }),
     })
 
+    local networksLabel = lb.tr("panel_networks", "Nearby networks")
+    if #wifiList > 0 then
+        networksLabel = string.format("%s · %d", networksLabel, #wifiList)
+    end
+    wifiChildren[#wifiChildren + 1] = ui.row({
+        key = "toggle-wifi",
+        gap = 6,
+        align = "center",
+        paddingV = 2,
+        onClick = function()
+            wifiExpanded = not wifiExpanded
+            maybeRender()
+        end,
+    }, {
+        ui.glyph({
+            name = wifiExpanded and "chevron-down" or "chevron-right",
+            size = 14,
+            color = "on_surface_variant",
+        }),
+        ui.label({ text = networksLabel, color = "on_surface_variant", fontSize = 11 }),
+    })
+
+    if wifiExpanded then
     if wifiLoading then
         wifiChildren[#wifiChildren + 1] = ui.label({
             text = lb.tr("panel_wifi_scanning", "Scanning networks…"),
@@ -559,6 +600,7 @@ render = function()
     end
     if wifiError ~= nil and wifiError ~= "" then
         wifiChildren[#wifiChildren + 1] = ui.label({ text = wifiError, color = "error", fontSize = 11 })
+    end
     end
 
     -- ── 总装 ──

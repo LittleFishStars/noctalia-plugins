@@ -85,8 +85,8 @@ docs/icon.png          图标预览（由 lib/icon.luau 生成）
 ## 面板操作
 
 - **概览**：每项一行，格式为「图标 · 名称 · 占用条 · 百分比」：CPU、内存、存储 `/`、电池；网络为「图标 · 名称 · 下行/上行速率」。百分比按阈值变色，占用条跟随主题色。
-- **音量**：滑块拖动时只做本地预览，松手（`onDragEnd`）才执行一次 `wpctl set-volume`；喇叭按钮切换静音；输出设备列表点击即 `pactl set-default-sink`。
-- **Wi-Fi**：点网络行先尝试直接连接（已保存的配置会直接连上）；`nmcli` 返回需要密码时展开密码输入框，密码以 argv 传给 `nmcli device wifi connect <ssid> password <pw>`，不经过 shell。
+- **音量**：滑块拖动时只做本地预览，松手（`onDragEnd`）才执行一次 `wpctl set-volume`；喇叭按钮切换静音；「输出设备 · N」标题行可点击折叠/展开输出设备列表，列表项点击即 `pactl set-default-sink`。
+- **Wi-Fi**：「附近网络 · N」标题行可点击折叠/展开网络列表；点网络行先尝试直接连接（已保存的配置会直接连上）；`nmcli` 返回需要密码时展开密码输入框，密码以 argv 传给 `nmcli device wifi connect <ssid> password <pw>`，不经过 shell。
 - 面板打开期间每秒随快照重绘；关闭后忽略更新。
 
 ## 与 macOS 原版的差异

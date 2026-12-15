@@ -18,6 +18,7 @@
   "panel_mem": "内存",
   "panel_mute": "静音",
   "panel_network": "网络",
+  "panel_networks": "附近网络",
   "panel_no_outputs": "没有找到音频输出设备",
   "panel_no_pactl": "pactl 不可用",
   "panel_outputs": "输出设备",

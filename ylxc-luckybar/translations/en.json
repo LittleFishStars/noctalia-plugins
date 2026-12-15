@@ -18,6 +18,7 @@
   "panel_mem": "Memory",
   "panel_mute": "Mute",
   "panel_network": "Network",
+  "panel_networks": "Nearby networks",
   "panel_no_outputs": "No audio output found",
   "panel_no_pactl": "pactl is not available",
   "panel_outputs": "Output devices",

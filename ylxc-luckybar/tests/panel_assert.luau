@@ -94,6 +94,53 @@ ok(called("pactl -f json list sinks"), "panel refreshes sinks")
 ok(called("pactl get-default-sink"), "panel reads default sink")
 ok(stateTable["luckybar.poke"] ~= nil, "panel pokes service on open")
 
+-- 输出设备列表可折叠：折叠只藏列表，音量滑块仍在
+local toggleOutputs = findNode(panels.tree, function(n)
+    return n.props and n.props.key == "toggle-outputs"
+end)
+ok(toggleOutputs ~= nil and type(toggleOutputs.props.onClick) == "function", "output list toggle exists")
+ok(findNode(panels.tree, function(n)
+    return n.props and n.props.key == "sink-sink-hdmi"
+end) ~= nil, "outputs expanded by default")
+toggleOutputs.props.onClick()
+ok(findNode(panels.tree, function(n)
+    return n.props and n.props.key == "sink-sink-hdmi"
+end) == nil, "outputs hidden when collapsed")
+local collapsedOutputs = findNode(panels.tree, function(n)
+    return n.props and n.props.key == "toggle-outputs"
+end)
+eq(collapsedOutputs.children[1].props.name, "chevron-right", "collapsed outputs shows chevron-right")
+contains(collectText(panels.tree), "Output devices · 2", "outputs header shows count")
+ok(findNode(panels.tree, function(n)
+    return n.type == "slider"
+end) ~= nil, "volume slider stays visible when outputs collapsed")
+collapsedOutputs.props.onClick()
+ok(findNode(panels.tree, function(n)
+    return n.props and n.props.key == "sink-sink-hdmi"
+end) ~= nil, "outputs shown again when expanded")
+
+-- Wi-Fi 网络列表可折叠：折叠只藏列表，当前连接与重新扫描按钮仍在
+local toggleWifi = findNode(panels.tree, function(n)
+    return n.props and n.props.key == "toggle-wifi"
+end)
+ok(toggleWifi ~= nil and type(toggleWifi.props.onClick) == "function", "wifi list toggle exists")
+toggleWifi.props.onClick()
+ok(findNode(panels.tree, function(n)
+    return n.props and n.props.key == "wifi-OpenCafe"
+end) == nil, "wifi list hidden when collapsed")
+contains(collectText(panels.tree), "Nearby networks · 4", "wifi header shows count")
+ok(findNode(panels.tree, function(n)
+    return n.type == "button" and n.props and n.props.tooltip == "Scan again"
+end) ~= nil, "wifi current row and rescan stay visible")
+local collapsedWifi = findNode(panels.tree, function(n)
+    return n.props and n.props.key == "toggle-wifi"
+end)
+eq(collapsedWifi.children[1].props.name, "chevron-right", "collapsed wifi shows chevron-right")
+collapsedWifi.props.onClick()
+ok(findNode(panels.tree, function(n)
+    return n.props and n.props.key == "wifi-OpenCafe"
+end) ~= nil, "wifi list shown again when expanded")
+
 -- 当前输出设备标为 Active，点击另一个设备切换默认输出
 local sinkRow = findNode(panels.tree, function(n)
     return n.props and n.props.key == "sink-sink-hdmi"
