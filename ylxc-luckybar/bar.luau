@@ -214,8 +214,7 @@ local function render()
     local dotColor = lb.brightnessColor(brightness)
 
     -- 活动条颜色（原版 ActivityMeter）：CPU ≥75% 橙、≥90% 红；
-    -- 内存：PSI 压力（≥2 橙、≥4 红）或占用率（≥80% 橙、≥90% 红）任一触发即变色
-    -- （Linux 上高占用时 PSI 仍可能很低，只按压力会一直不变色）
+    -- 内存优先用 PSI 压力（≥2 橙、≥4 红），没有 PSI 时按占用率近似
     local ink = pal.on_surface
     local cpuColor = ink
     if cpu >= 90 then
@@ -224,10 +223,16 @@ local function render()
         cpuColor = lb.ORANGE
     end
     local memColor = ink
-    local pressure = tonumber(snap.memPressure) or 0
-    if pressure >= 4 or ramPct >= 90 then
+    local pressure = tonumber(snap.memPressure)
+    if pressure ~= nil then
+        if pressure >= 4 then
+            memColor = pal.red
+        elseif pressure >= 2 then
+            memColor = lb.ORANGE
+        end
+    elseif ramPct >= 90 then
         memColor = pal.red
-    elseif pressure >= 2 or ramPct >= 80 then
+    elseif ramPct >= 80 then
         memColor = lb.ORANGE
     end
     -- 左侧两根：GPU 与 CPU 同阈值；磁盘按占用率 ≥80% 橙、≥90% 红
