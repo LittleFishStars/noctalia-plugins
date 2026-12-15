@@ -16,6 +16,7 @@ local snapshot = {
     },
     volume = { level = 0.42, muted = false },
     wifi = { ssid = "YlxcRouter", signal = 74 },
+    gpu = { usagePercent = 35, tempC = 45 },
 }
 setState("luckybar.snap", snapshot)
 
@@ -31,13 +32,18 @@ ok(type(path) == "string" and path:sub(1, 6) == "/data/", "icon path under plugi
 local svg = fs[path]
 ok(type(svg) == "string", "icon svg written to disk")
 contains(svg, "<svg ", "svg root")
-contains(svg, 'viewBox="0 0 32.083 20.000"', "svg viewBox matches original geometry")
+contains(svg, 'viewBox="0 0 44.167 20.000"', "svg viewBox with two bars on each side")
 contains(svg, 'stroke="#123456"', "ring uses theme on_surface color on battery")
 contains(svg, 'stroke-linejoin="round"', "percentage digits drawn on battery")
 contains(svg, 'A 8.700 8.700', "ring radius 8.7")
 contains(svg, 'A 6.000 6.000', "wifi outer arc radius 6")
+contains(svg, '<rect x="0.000" y="2.917"', "gpu outer bar present")
+contains(svg, '<rect x="5.417" y="2.917"', "disk inner bar present")
+contains(svg, '<rect x="35.417"', "cpu bar right of icon")
+contains(svg, '<rect x="40.833"', "memory bar right of icon")
+contains(svg, '<g transform="translate(12.083 0)">', "icon shifted right by left bars")
 eq(image.props.height, 20, "icon height from settings")
-eq(image.props.width, 32, "icon width keeps aspect at height 20")
+eq(image.props.width, 44, "icon width keeps aspect at height 20")
 
 -- 提示文字
 ok(type(widgets.tooltip) == "table", "tooltip rows")
@@ -63,7 +69,7 @@ update()
 local image2 = findNode(widgets.tree, function(n)
     return n.type == "image"
 end)
-eq(image2.props.width, 27, "icon width without CPU bar")
+eq(image2.props.width, 39, "icon width without CPU bar")
 cfgTable.show_cpu_bars = true
 
 -- 充电：环绿色 + 顶部闪电（不是插头）
@@ -113,6 +119,36 @@ end)
 local svg4 = fs[image4.props.path]
 contains(svg4, 'stroke="#ff3b30"', "low battery uses system red")
 contains(svg4, 'stroke-linejoin="round"', "15 digits drawn")
+
+-- 左侧两根竖条的颜色：GPU 与磁盘都在高负载时转红
+fakeDiskUsage = 95
+setState("luckybar.snap", {
+    t = os.time(),
+    cpu = 10,
+    ram = { usagePercent = 10, usedMb = 1024, totalMb = 16384 },
+    gpu = { usagePercent = 92, tempC = 70 },
+    volume = { level = 0.5, muted = false },
+    wifi = { ssid = "YlxcRouter", signal = 50 },
+})
+local imageLeft = findNode(widgets.tree, function(n)
+    return n.type == "image"
+end)
+local svgLeft = fs[imageLeft.props.path]
+contains(svgLeft, 'fill="#ff3b30"', "gpu/disk bars turn red under load")
+eq(tooltipValue("tt_disk"), "95%", "tooltip disk updated")
+eq(tooltipValue("tt_gpu"), "92% · 70°C", "tooltip gpu updated")
+fakeDiskUsage = 42
+
+-- 关掉 GPU / 磁盘竖条：宽度分别收缩（左侧各少 1 根）
+cfgTable.show_gpu_bars = false
+cfgTable.show_disk_bars = false
+update()
+local imageNoLeft = findNode(widgets.tree, function(n)
+    return n.type == "image"
+end)
+eq(imageNoLeft.props.width, 32, "width without left bars")
+cfgTable.show_gpu_bars = true
+cfgTable.show_disk_bars = true
 
 -- 右键会写 poke 键触发刷新
 stateTable["luckybar.poke"] = nil

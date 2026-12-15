@@ -10,6 +10,8 @@
 | 电池电量 / 充电状态 / 剩余时间 / 外接电源 | `/sys/class/power_supply/BAT*/` 的 `capacity`、`status`、`energy_now`、`power_now`；`Mains`/`USB`/`Wireless` 的 `online` |
 | 低电量模式 | `/sys/firmware/acpi/platform_profile`（`low-power`/`quiet`），否则 `powerprofilesctl get` 为 `power-saver` |
 | 内存压力 | `/proc/pressure/memory` 的 `some avg10`（<10 正常、10–30 偏高、≥30 告急） |
+| GPU 使用率 | `noctalia.systemStats().gpu`；宿主没给时退回 Intel i915 的 `/sys/class/drm/card*/gt_act_freq_mhz` 与 `gt_max_freq_mhz` 的比值（近似） |
+| 根文件系统占用 | `noctalia.diskStats("/")`（宿主 statvfs 快照） |
 | 音量、静音、输出设备切换 | `wpctl get-volume @DEFAULT_AUDIO_SINK@`、`wpctl set-volume`、`wpctl set-mute`、`pactl list/show sinks`、`pactl set-default-sink` |
 | Wi-Fi 当前连接、附近网络、连接 | `LC_ALL=C nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list`、`nmcli device wifi connect`（argv 数组，不经过 shell） |
 | 存储占用 | `noctalia.diskStats("/")`（宿主 statvfs 快照） |
@@ -22,9 +24,12 @@
 
 - **电池环**：圆心 (10,10)、半径 8.7、线宽 1.9、圆头，从 212° 顺时针扫 244°，底部 116° 缺口正好放音量点；外接电源绿、低电量模式黄、≤20% 红，其余跟随主题文字色
 - **环顶**：充电显示闪电、接通电源未充电显示插头、用电池显示电量数字（矢量笔画，环上自动挖出等宽缺口）
+- **布局**：从左到右依次是「GPU、磁盘、圆图标、CPU、内存」，任一竖条都可在设置里单独关闭
 - **环内 Wi-Fi**：圆点 + 两道 ±45° 弧（半径 3.3 / 6.0，线宽 1.6），信号不足的弧用 0.28 透明度，断网时画斜线
 - **音量点**：4 个点沿半径 8.7 的环排在底部（237°/259°/281°/303°），按 `level*4` 连续渐亮，静音时全部 0.28
-- **活动竖条**：在圆图标右侧，CPU 在前、内存在后（4pt×17pt、圆角 2pt、间距 2.5pt、距图标 4pt），自下而上填充；CPU ≥75% 转橙、≥90% 转红，内存按 PSI 压力 ≥2 转橙、≥4 转红
+- **活动竖条**：共四根（4pt×17pt、圆角 2pt、间距 2.5pt、距图标 4pt），自下而上填充
+  - 左侧：GPU（最外）、根文件系统 `/` 占用（靠图标）；GPU ≥75% 橙、≥90% 红；磁盘 ≥80% 橙、≥90% 红
+  - 右侧：CPU（靠图标）、内存（最外）；CPU ≥75% 橙、≥90% 红，内存按 PSI 压力 ≥2 橙、≥4 红
 - 任一元素都能在设置里关掉，剩余元素自动左移补位
 
 ## 文件结构
@@ -68,6 +73,8 @@ docs/icon.png          图标预览（由 lib/icon.luau 生成）
 | --- | --- | --- | --- |
 | `show_cpu_bars` | bool | `true` | 合成图标左侧的 CPU 柱 |
 | `show_mem_bars` | bool | `true` | 合成图标右侧的内存柱（高占用转色） |
+| `show_gpu_bars` | bool | `true` | 合成图标左侧最外的 GPU 竖条 |
+| `show_disk_bars` | bool | `true` | 合成图标左侧靠图标的根文件系统 `/` 占用竖条 |
 | `show_wifi` | bool | `true` | 电池环中间的 Wi-Fi 弧线 |
 | `show_volume_dots` | bool | `true` | 电池环右侧的 4 个音量点 |
 | `icon_height` | int（10–32） | `20` | 整个图标在栏内的高度（像素），宽度按比例自动算 |

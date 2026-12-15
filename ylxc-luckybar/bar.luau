@@ -128,7 +128,7 @@ local function volumeText(volume)
     return string.format("%d%%", lb.round((volume.level or 0) * 100))
 end
 
-local function buildTooltip()
+local function buildTooltip(diskPct)
     local rows = {}
     local function push(key, value)
         if type(value) == "string" and value ~= "" then
@@ -156,6 +156,19 @@ local function buildTooltip()
                 lb.round(percent)
             )
         )
+    end
+    if type(snap.gpu) == "table" then
+        local gpuPct = tonumber(snap.gpu.usagePercent)
+        if gpuPct ~= nil then
+            local text = string.format("%d%%", lb.round(gpuPct))
+            if type(snap.gpu.tempC) == "number" then
+                text = text .. string.format(" · %d°C", lb.round(snap.gpu.tempC))
+            end
+            push("tt_gpu", text)
+        end
+    end
+    if type(diskPct) == "number" then
+        push("tt_disk", string.format("%d%%", lb.round(diskPct)))
     end
     if type(snap.net) == "table" then
         push(
@@ -185,6 +198,14 @@ local function render()
     local battery = type(snap.battery) == "table" and snap.battery or nil
     local volume = type(snap.volume) == "table" and snap.volume or nil
     local wifi = type(snap.wifi) == "table" and snap.wifi or nil
+    local gpuPct = type(snap.gpu) == "table" and (tonumber(snap.gpu.usagePercent) or 0) or 0
+
+    -- 磁盘占用（根文件系统）：宿主 statvfs 快照
+    local diskPct = nil
+    local okDisk, diskStats = pcall(noctalia.diskStats, "/")
+    if okDisk and type(diskStats) == "table" then
+        diskPct = tonumber(diskStats.usagePercent)
+    end
 
     -- 活动条颜色（原版 ActivityMeter）：CPU ≥75% 橙、≥90% 红；
     -- 内存优先用 PSI 压力（≥2 橙、≥4 红），没有 PSI 时按占用率近似
@@ -208,14 +229,35 @@ local function render()
     elseif ramPct >= 80 then
         memColor = lb.ORANGE
     end
+    -- 左侧两根：GPU 与 CPU 同阈值；磁盘按占用率 ≥80% 橙、≥90% 红
+    local gpuColor = ink
+    if gpuPct >= 90 then
+        gpuColor = pal.red
+    elseif gpuPct >= 75 then
+        gpuColor = lb.ORANGE
+    end
+    local diskColor = ink
+    if diskPct ~= nil then
+        if diskPct >= 90 then
+            diskColor = pal.red
+        elseif diskPct >= 80 then
+            diskColor = lb.ORANGE
+        end
+    end
 
     local svg, widthUnits, heightUnits = icon.build({
+        showGpu = lb.flag("show_gpu_bars", true),
+        showDisk = lb.flag("show_disk_bars", true),
         showCpu = lb.flag("show_cpu_bars", true),
         showMem = lb.flag("show_mem_bars", true),
         showWifi = lb.flag("show_wifi", true),
         showVolume = lb.flag("show_volume_dots", true),
+        gpu = lb.clamp(gpuPct / 100, 0, 1),
+        disk = lb.clamp((diskPct or 0) / 100, 0, 1),
         cpu = lb.clamp(cpu / 100, 0, 1),
         mem = lb.clamp(ramPct / 100, 0, 1),
+        gpuColor = gpuColor,
+        diskColor = diskColor,
         cpuColor = cpuColor,
         memColor = memColor,
         volume = volume and volume.level or 0,
@@ -244,7 +286,7 @@ local function render()
 
     local container = barWidget.isVertical() and ui.column or ui.row
     barWidget.render(container({ gap = 4, align = "center" }, children))
-    barWidget.setTooltip(buildTooltip())
+    barWidget.setTooltip(buildTooltip(diskPct))
 end
 
 -- ── 订阅与回调 ─────────────────────────────────────────────────────────────

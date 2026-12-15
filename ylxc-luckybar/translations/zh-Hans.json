@@ -51,6 +51,14 @@
       "description": "在合成图标左侧显示 CPU 活动柱。",
       "label": "CPU 柱"
     },
+    "show_disk_bars": {
+      "description": "在图标左侧显示根文件系统（/）的占用竖条。",
+      "label": "磁盘竖条"
+    },
+    "show_gpu_bars": {
+      "description": "在图标左侧最外显示 GPU 活动竖条；优先用宿主 GPU 统计，Intel i915 用频率近似。",
+      "label": "GPU 竖条"
+    },
     "show_mem_bars": {
       "description": "在合成图标右侧显示内存柱；占用率高时会变成橙色或红色。",
       "label": "内存柱"
@@ -74,7 +82,9 @@
   },
   "tt_battery": "电池",
   "tt_cpu": "CPU",
+  "tt_disk": "磁盘",
   "tt_download": "下载",
+  "tt_gpu": "GPU",
   "tt_hint": "左键：详情 · 右键：刷新",
   "tt_mem": "内存",
   "tt_mem_value": "%s / %s (%d%%)",

@@ -94,6 +94,8 @@ end
 cfgTable = {
     show_cpu_bars = true,
     show_mem_bars = true,
+    show_gpu_bars = true,
+    show_disk_bars = true,
     show_wifi = true,
     show_volume_dots = true,
     icon_height = 20,
@@ -118,6 +120,8 @@ procFiles = {
     ["/sys/class/power_supply/AC0/online"] = "0\n",
 }
 
+fakeDiskUsage = 42
+
 fakeStats = {
     cpu = { usagePercent = 12, tempC = 48 },
     ram = { usagePercent = 25, usedMb = 4096, totalMb = 16384 },
@@ -127,6 +131,7 @@ fakeStats = {
         txBytesPerSec = 20480,
         interfaces = { wlan0 = { rxBytesPerSec = 1536, txBytesPerSec = 20480 } },
     },
+    gpu = { usagePercent = 35, tempC = 45 },
     loadAvg = { 0.5 },
 }
 
@@ -200,7 +205,7 @@ noctalia = {
         return fakeStats
     end,
     diskStats = function(path)
-        return { usagePercent = 42, totalBytes = 107374182400, freeBytes = 62277025792 }
+        return { usagePercent = fakeDiskUsage, totalBytes = 107374182400, freeBytes = 62277025792 }
     end,
     readFile = function(path)
         if fs[path] ~= nil then

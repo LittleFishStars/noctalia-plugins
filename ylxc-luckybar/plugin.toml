@@ -43,6 +43,20 @@ label_key = "settings.show_mem_bars.label"
 description_key = "settings.show_mem_bars.description"
 
 [[setting]]
+key = "show_gpu_bars"
+type = "bool"
+default = true
+label_key = "settings.show_gpu_bars.label"
+description_key = "settings.show_gpu_bars.description"
+
+[[setting]]
+key = "show_disk_bars"
+type = "bool"
+default = true
+label_key = "settings.show_disk_bars.label"
+description_key = "settings.show_disk_bars.description"
+
+[[setting]]
 key = "show_wifi"
 type = "bool"
 default = true

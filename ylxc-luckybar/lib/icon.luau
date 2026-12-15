@@ -388,8 +388,9 @@ end
 
 --- 生成图标 SVG
 --- opts:
----   showCpu, showMem, showWifi, showVolume  bool
----   cpu, mem        0..1 负载；cpuColor / memColor 十六进制（条的颜色）
+---   showGpu, showDisk, showCpu, showMem, showWifi, showVolume  bool
+---   gpu, disk, cpu, mem   0..1 负载；对应的 *Color 为十六进制（条的颜色）
+---   布局：左侧 GPU / 磁盘（外→内），中间圆图标，右侧 CPU / 内存（内→外）
 ---   volume          0..1；muted bool
 ---   wifi            { connected = bool, bars = 0..3 } 或 nil
 ---   battery         { percent, charging, plug, lowPower } 或 nil
@@ -449,32 +450,56 @@ function M.build(opts)
         end
     end
 
-    local out = {}
-
-    -- 电池环：先轨道（0.28 透明度），再进度（彩色/文字色）
-    out[#out + 1] = ringStroke(1, ink, DIM, gap, hasGap)
-    out[#out + 1] = ringStroke(ringFraction, ringColor, 1, gap, hasGap)
-    out[#out + 1] = topContent
-
-    -- 环内 Wi-Fi
-    out[#out + 1] = wifiSvg(opts.wifi, ink, opts.showWifi ~= false)
-
-    -- 底部音量点
-    out[#out + 1] = volumeSvg(opts.volume or 0, opts.muted == true, ink, opts.showVolume ~= false)
-
-    -- 右侧活动条：CPU 在前、内存在后（原版顺序）
-    local bars = {}
+    -- 活动条：左侧 GPU（最外）、磁盘（靠图标）；右侧 CPU（靠图标）、内存（原版顺序）
+    local leftBars = {}
+    if opts.showGpu ~= false then
+        leftBars[#leftBars + 1] = { level = opts.gpu or 0, color = opts.gpuColor or ink }
+    end
+    if opts.showDisk ~= false then
+        leftBars[#leftBars + 1] = { level = opts.disk or 0, color = opts.diskColor or ink }
+    end
+    local rightBars = {}
     if opts.showCpu ~= false then
-        bars[#bars + 1] = { level = opts.cpu or 0, color = opts.cpuColor or ink }
+        rightBars[#rightBars + 1] = { level = opts.cpu or 0, color = opts.cpuColor or ink }
     end
     if opts.showMem ~= false then
-        bars[#bars + 1] = { level = opts.mem or 0, color = opts.memColor or ink }
+        rightBars[#rightBars + 1] = { level = opts.mem or 0, color = opts.memColor or ink }
     end
 
-    local width = SIDE
-    if #bars > 0 then
-        local x = SIDE + BAR_LEADING
-        for _, bar in ipairs(bars) do
+    local out = {}
+
+    -- 左侧竖条（从左到右：GPU、磁盘）
+    for i, bar in ipairs(leftBars) do
+        local x = (i - 1) * (BAR_WIDTH + BAR_GAP)
+        out[#out + 1] = roundedBarTrack(x, ink)
+        out[#out + 1] = roundedBarFill(x, bar.level, bar.color)
+    end
+    local leftWidth = 0
+    if #leftBars > 0 then
+        leftWidth = #leftBars * BAR_WIDTH + (#leftBars - 1) * BAR_GAP + BAR_LEADING
+    end
+
+    -- 圆图标（内部仍用 0..20 的网格坐标，整体右移 leftWidth）
+    local iconParts = {}
+    -- 电池环：先轨道（0.28 透明度），再进度（彩色/文字色）
+    iconParts[#iconParts + 1] = ringStroke(1, ink, DIM, gap, hasGap)
+    iconParts[#iconParts + 1] = ringStroke(ringFraction, ringColor, 1, gap, hasGap)
+    iconParts[#iconParts + 1] = topContent
+    -- 环内 Wi-Fi
+    iconParts[#iconParts + 1] = wifiSvg(opts.wifi, ink, opts.showWifi ~= false)
+    -- 底部音量点
+    iconParts[#iconParts + 1] = volumeSvg(opts.volume or 0, opts.muted == true, ink, opts.showVolume ~= false)
+    if leftWidth > 0 then
+        out[#out + 1] = string.format('<g transform="translate(%s 0)">%s</g>', f(leftWidth), table.concat(iconParts))
+    else
+        out[#out + 1] = table.concat(iconParts)
+    end
+
+    -- 右侧竖条（从左到右：CPU、内存）
+    local width = leftWidth + SIDE
+    if #rightBars > 0 then
+        local x = leftWidth + SIDE + BAR_LEADING
+        for _, bar in ipairs(rightBars) do
             out[#out + 1] = roundedBarTrack(x, ink)
             out[#out + 1] = roundedBarFill(x, bar.level, bar.color)
             x += BAR_WIDTH + BAR_GAP

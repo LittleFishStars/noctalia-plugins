@@ -51,6 +51,14 @@
       "description": "Show the CPU activity bars on the left of the combined icon.",
       "label": "CPU bars"
     },
+    "show_disk_bars": {
+      "description": "Show the root filesystem (/) usage bar on the left of the icon.",
+      "label": "Disk bar"
+    },
+    "show_gpu_bars": {
+      "description": "Show the GPU activity bar on the far left of the icon. Uses the host GPU stats, or Intel i915 frequency as an approximation.",
+      "label": "GPU bar"
+    },
     "show_mem_bars": {
       "description": "Show the memory bars on the right of the combined icon. They turn orange or red when memory usage is high.",
       "label": "Memory bars"
@@ -74,7 +82,9 @@
   },
   "tt_battery": "Battery",
   "tt_cpu": "CPU",
+  "tt_disk": "Disk",
   "tt_download": "Download",
+  "tt_gpu": "GPU",
   "tt_hint": "Left click: details · right click: refresh",
   "tt_mem": "Memory",
   "tt_mem_value": "%s / %s (%d%%)",

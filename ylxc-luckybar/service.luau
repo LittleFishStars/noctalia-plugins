@@ -26,6 +26,7 @@ local ticks = 0
 local lastCpu = nil -- 回退路径：{ total, idle }
 local lastNet = nil -- 回退路径：{ rx, tx, at }
 local lowPower = false -- 低电量模式：platform_profile / power-profiles-daemon
+local gpuFreqPath = nil -- Intel i915 回退：{ act = gt_act_freq_mhz, max = gt_max_freq_mhz }
 
 -- ── 读 sysfs ───────────────────────────────────────────────────────────────
 
@@ -51,6 +52,25 @@ local function detectDevices()
             batteryDir = base
         elseif typ == "Mains" or typ == "USB" or typ == "USB_C" or typ == "Wireless" then
             externalDirs[#externalDirs + 1] = base
+        end
+    end
+end
+
+--- Intel i915 没有 gpu_busy_percent，找出 gt_act_freq_mhz / gt_max_freq_mhz 作为近似
+local function detectGpu()
+    gpuFreqPath = nil
+    local ok, names = pcall(noctalia.listDir, "/sys/class/drm")
+    if not ok or type(names) ~= "table" then
+        return
+    end
+    for _, name in ipairs(names) do
+        if name:sub(1, 4) == "card" and name:find("-", 1, true) == nil then
+            local base = "/sys/class/drm/" .. name
+            local maxPath = base .. "/gt_max_freq_mhz"
+            if readText(maxPath) ~= "" then
+                gpuFreqPath = { act = base .. "/gt_act_freq_mhz", max = maxPath }
+                return
+            end
         end
     end
 end
@@ -176,6 +196,25 @@ local function sampleSystem()
         if type(stats.loadAvg) == "table" then
             snap.loadAvg = stats.loadAvg
         end
+        if type(stats.gpu) == "table" then
+            snap.gpu = {
+                usagePercent = tonumber(stats.gpu.usagePercent),
+                tempC = tonumber(stats.gpu.tempC),
+                vramUsedBytes = tonumber(stats.gpu.vramUsedBytes),
+                vramTotalBytes = tonumber(stats.gpu.vramTotalBytes),
+            }
+        end
+    end
+
+    -- GPU 使用率：宿主没给（如 Intel i915 没有 gpu_busy_percent）时用频率近似
+    if gpuFreqPath ~= nil and (snap.gpu == nil or snap.gpu.usagePercent == nil) then
+        local act = tonumber(readText(gpuFreqPath.act))
+        local max = tonumber(readText(gpuFreqPath.max))
+        if act ~= nil and max ~= nil and max > 0 then
+            snap.gpu = snap.gpu or {}
+            snap.gpu.usagePercent = lb.clamp(act / max * 100, 0, 100)
+            snap.gpu.approx = true
+        end
     end
 
     if have then
@@ -300,6 +339,7 @@ local function init()
     end
     initialized = true
     detectDevices()
+    detectGpu()
     samplePowerProfile()
 
     noctalia.state.watch(POKE, function()
@@ -323,6 +363,7 @@ end
 
 function onConfigChanged()
     detectDevices()
+    detectGpu()
 end
 
 function update()
