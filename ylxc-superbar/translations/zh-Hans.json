@@ -49,17 +49,21 @@
       "description": "整个图标在栏内的高度（10–32 像素），宽度按比例自动计算。",
       "label": "图标高度（像素）"
     },
+    "show_brightness": {
+      "description": "音量点颜色随屏幕亮度变化（暗黄、亮黄、白），并在面板概览里显示亮度行；关闭后音量点使用普通文字色，面板不显示亮度行。",
+      "label": "亮度显示"
+    },
     "show_cpu_bars": {
       "description": "在合成图标右侧显示 CPU 活动柱。",
       "label": "CPU 柱"
     },
     "show_disk_bars": {
-      "description": "在图标左侧显示根文件系统（/）的占用竖条。",
-      "label": "磁盘竖条"
+      "description": "在图标左侧显示根文件系统（/）的占用柱。",
+      "label": "磁盘柱"
     },
     "show_gpu_bars": {
-      "description": "在图标左侧最外显示 GPU 活动竖条；优先用宿主 GPU 统计，Intel i915 用频率近似。",
-      "label": "GPU 竖条"
+      "description": "在图标左侧最外显示 GPU 活动柱；优先用宿主 GPU 统计，Intel i915 用频率近似。",
+      "label": "GPU 柱"
     },
     "show_mem_bars": {
       "description": "在合成图标最右侧显示内存柱；内存压力高时会变成橙色或红色。",
