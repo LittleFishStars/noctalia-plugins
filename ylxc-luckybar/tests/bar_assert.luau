@@ -139,6 +139,40 @@ local svgDim = fs[imageDim.props.path]
 contains(svgDim, 'fill="#957100"', "volume dots dark yellow at 10% brightness")
 ok(countOf(svgDim, 'r="1.1"') >= 4, "volume dots still drawn")
 
+-- 内存占用高但 PSI 压力低时，内存条仍按占用率变色（≥80% 橙、≥90% 红）
+setState("luckybar.snap", {
+    t = os.time(),
+    cpu = 10,
+    ram = { usagePercent = 85, usedMb = 13000, totalMb = 16384 },
+    memPressure = 1,
+    gpu = { usagePercent = 35, tempC = 45 },
+    brightness = 1,
+    volume = { level = 0.5, muted = false },
+    wifi = { ssid = "YlxcRouter", signal = 74 },
+})
+local imageRam = findNode(widgets.tree, function(n)
+    return n.type == "image"
+end)
+local svgRam = fs[imageRam.props.path]
+eq(countOf(svgRam, 'fill="#ff9500"'), 1, "memory bar turns orange at 85% usage even with low PSI")
+contains(svgRam, '<path d="M 35.417', "cpu bar starts right of icon")
+contains(svgRam, '<path d="M 40.833', "memory bar starts after cpu bar")
+setState("luckybar.snap", {
+    t = os.time(),
+    cpu = 10,
+    ram = { usagePercent = 92, usedMb = 15000, totalMb = 16384 },
+    memPressure = 1,
+    gpu = { usagePercent = 35, tempC = 45 },
+    brightness = 1,
+    volume = { level = 0.5, muted = false },
+    wifi = { ssid = "YlxcRouter", signal = 74 },
+})
+local imageRam2 = findNode(widgets.tree, function(n)
+    return n.type == "image"
+end)
+local svgRam2 = fs[imageRam2.props.path]
+eq(countOf(svgRam2, 'fill="#ff3b30"'), 1, "memory bar turns red at 92% usage")
+
 -- 左侧两根竖条的颜色：GPU 与磁盘都在高负载时转红
 fakeDiskUsage = 95
 setState("luckybar.snap", {
