@@ -27,6 +27,7 @@ local lastCpu = nil -- 回退路径：{ total, idle }
 local lastNet = nil -- 回退路径：{ rx, tx, at }
 local lowPower = false -- 低电量模式：platform_profile / power-profiles-daemon
 local gpuFreqPath = nil -- Intel i915 回退：{ act = gt_act_freq_mhz, max = gt_max_freq_mhz }
+local backlightDir = nil -- 屏幕亮度：/sys/class/backlight/<设备>
 
 -- ── 读 sysfs ───────────────────────────────────────────────────────────────
 
@@ -73,6 +74,34 @@ local function detectGpu()
             end
         end
     end
+end
+
+--- 背光设备：/sys/class/backlight/* 里第一个有 max_brightness 的
+local function detectBacklight()
+    backlightDir = nil
+    local ok, names = pcall(noctalia.listDir, "/sys/class/backlight")
+    if not ok or type(names) ~= "table" then
+        return
+    end
+    for _, name in ipairs(names) do
+        local base = "/sys/class/backlight/" .. name
+        if readText(base .. "/max_brightness") ~= "" then
+            backlightDir = base
+            return
+        end
+    end
+end
+
+local function readBrightness()
+    if backlightDir == nil then
+        return nil
+    end
+    local cur = tonumber(readText(backlightDir .. "/brightness"))
+    local max = tonumber(readText(backlightDir .. "/max_brightness"))
+    if cur == nil or max == nil or max <= 0 then
+        return nil
+    end
+    return lb.clamp(cur / max, 0, 1)
 end
 
 local function readBattery()
@@ -340,11 +369,13 @@ local function init()
     initialized = true
     detectDevices()
     detectGpu()
+    detectBacklight()
     samplePowerProfile()
 
     noctalia.state.watch(POKE, function()
         sampleSystem()
         snap.battery = readBattery()
+        snap.brightness = readBrightness()
         publish()
         sampleVolume()
         sampleWifi()
@@ -352,6 +383,7 @@ local function init()
 
     sampleSystem()
     snap.battery = readBattery()
+    snap.brightness = readBrightness()
     publish()
     sampleVolume()
     sampleWifi()
@@ -364,6 +396,7 @@ end
 function onConfigChanged()
     detectDevices()
     detectGpu()
+    detectBacklight()
 end
 
 function update()
@@ -371,6 +404,7 @@ function update()
     ticks += 1
     sampleSystem()
     snap.battery = readBattery()
+    snap.brightness = readBrightness()
     publish()
     if ticks == 1 or ticks % 2 == 0 then
         sampleVolume()

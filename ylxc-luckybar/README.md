@@ -12,6 +12,7 @@
 | 内存压力 | `/proc/pressure/memory` 的 `some avg10`（<10 正常、10–30 偏高、≥30 告急） |
 | GPU 使用率 | `noctalia.systemStats().gpu`；宿主没给时退回 Intel i915 的 `/sys/class/drm/card*/gt_act_freq_mhz` 与 `gt_max_freq_mhz` 的比值（近似） |
 | 根文件系统占用 | `noctalia.diskStats("/")`（宿主 statvfs 快照） |
+| 屏幕亮度 | `/sys/class/backlight/*/brightness` 与 `max_brightness` |
 | 音量、静音、输出设备切换 | `wpctl get-volume @DEFAULT_AUDIO_SINK@`、`wpctl set-volume`、`wpctl set-mute`、`pactl list/show sinks`、`pactl set-default-sink` |
 | Wi-Fi 当前连接、附近网络、连接 | `LC_ALL=C nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list`、`nmcli device wifi connect`（argv 数组，不经过 shell） |
 | 存储占用 | `noctalia.diskStats("/")`（宿主 statvfs 快照） |
@@ -26,7 +27,7 @@
 - **环顶**：充电显示闪电、接通电源未充电显示插头、用电池显示电量数字（矢量笔画，环上自动挖出等宽缺口）
 - **布局**：从左到右依次是「GPU、磁盘、圆图标、CPU、内存」，任一竖条都可在设置里单独关闭
 - **环内 Wi-Fi**：圆点 + 两道 ±45° 弧（半径 3.3 / 6.0，线宽 1.6），信号不足的弧用 0.28 透明度，断网时画斜线
-- **音量点**：4 个点沿半径 8.7 的环排在底部（237°/259°/281°/303°），按 `level*4` 连续渐亮，静音时全部 0.28
+- **音量点**：4 个点沿半径 8.7 的环排在底部（237°/259°/281°/303°），按 `level*4` 连续渐亮，静音时全部 0.28；**点的颜色表示屏幕亮度**，亮度 0 → 0.5 → 1 线性插值 `#7a5a00`（暗黄）→ `#ffcc00`（亮黄）→ `#ffffff`（白）
 - **活动竖条**：共四根（4pt×17pt、圆角 2pt、间距 2.5pt、距图标 4pt），自下而上填充
   - 左侧：GPU（最外）、根文件系统 `/` 占用（靠图标）；GPU ≥75% 橙、≥90% 红；磁盘 ≥80% 橙、≥90% 红
   - 右侧：CPU（靠图标）、内存（最外）；CPU ≥75% 橙、≥90% 红，内存按 PSI 压力 ≥2 橙、≥4 红

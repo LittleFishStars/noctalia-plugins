@@ -184,3 +184,18 @@ local barsSvg = icon.build({
 contains(barsSvg, 'rx="1.667"', "bar corner radius 2pt scaled")
 eq(countOf(barsSvg, '<rect '), 3, "2 bar tracks + 1 full cpu fill rect")
 contains(barsSvg, '<path d="M 28.750', "partial memory bar uses bottom-rounded path")
+
+-- 音量点颜色由 dotColor 决定（屏幕亮度色），未给时跟随文字色
+local dimDotSvg = icon.build({
+    palette = palette,
+    showGpu = false,
+    showDisk = false,
+    showCpu = false,
+    showMem = false,
+    showWifi = false,
+    volume = 1,
+    dotColor = "#ffcc00",
+    battery = nil,
+})
+eq(countOf(dimDotSvg, 'fill="#ffcc00"'), 4, "four volume dots use dotColor")
+eq(countOf(dimDotSvg, 'r="1.1"'), 4, "four volume dots still present")

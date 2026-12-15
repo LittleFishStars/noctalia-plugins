@@ -17,6 +17,7 @@ local snapshot = {
     volume = { level = 0.42, muted = false },
     wifi = { ssid = "YlxcRouter", signal = 74 },
     gpu = { usagePercent = 35, tempC = 45 },
+    brightness = 0.75,
 }
 setState("luckybar.snap", snapshot)
 
@@ -42,6 +43,7 @@ contains(svg, '<rect x="5.417" y="2.917"', "disk inner bar present")
 contains(svg, '<rect x="35.417"', "cpu bar right of icon")
 contains(svg, '<rect x="40.833"', "memory bar right of icon")
 contains(svg, '<g transform="translate(12.083 0)">', "icon shifted right by left bars")
+contains(svg, 'fill="#ffe680"', "volume dots colored by 75% screen brightness")
 eq(image.props.height, 20, "icon height from settings")
 eq(image.props.width, 44, "icon width keeps aspect at height 20")
 
@@ -119,6 +121,23 @@ end)
 local svg4 = fs[image4.props.path]
 contains(svg4, 'stroke="#ff3b30"', "low battery uses system red")
 contains(svg4, 'stroke-linejoin="round"', "15 digits drawn")
+
+-- 屏幕亮度变暗：音量点颜色从亮黄偏白转向暗黄
+setState("luckybar.snap", {
+    t = os.time(),
+    cpu = 10,
+    ram = { usagePercent = 25, usedMb = 4096, totalMb = 16384 },
+    gpu = { usagePercent = 35, tempC = 45 },
+    brightness = 0.1,
+    volume = { level = 0.5, muted = false },
+    wifi = { ssid = "YlxcRouter", signal = 74 },
+})
+local imageDim = findNode(widgets.tree, function(n)
+    return n.type == "image"
+end)
+local svgDim = fs[imageDim.props.path]
+contains(svgDim, 'fill="#957100"', "volume dots dark yellow at 10% brightness")
+ok(countOf(svgDim, 'r="1.1"') >= 4, "volume dots still drawn")
 
 -- 左侧两根竖条的颜色：GPU 与磁盘都在高负载时转红
 fakeDiskUsage = 95

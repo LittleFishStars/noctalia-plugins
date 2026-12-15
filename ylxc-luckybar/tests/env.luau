@@ -118,6 +118,8 @@ procFiles = {
     ["/sys/class/power_supply/BAT0/power_now"] = "8339000\n",
     ["/sys/class/power_supply/AC0/type"] = "Mains\n",
     ["/sys/class/power_supply/AC0/online"] = "0\n",
+    ["/sys/class/backlight/intel_backlight/brightness"] = "413\n",
+    ["/sys/class/backlight/intel_backlight/max_brightness"] = "552\n",
 }
 
 fakeDiskUsage = 42
@@ -219,6 +221,9 @@ noctalia = {
     listDir = function(path)
         if path == "/sys/class/power_supply" then
             return { "BAT0", "AC0" }
+        end
+        if path == "/sys/class/backlight" then
+            return { "intel_backlight" }
         end
         local prefix = path:gsub("/+$", "") .. "/"
         local out = {}

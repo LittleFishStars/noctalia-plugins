@@ -28,6 +28,11 @@ M.YELLOW = "#ffcc00"
 M.RED = "#ff3b30"
 M.ORANGE = "#ff9500"
 
+-- 音量点随屏幕亮度的颜色阶梯：暗黄 → 亮黄 → 白
+M.BRIGHT_DIM = "#7a5a00"
+M.BRIGHT_MID = "#ffcc00"
+M.BRIGHT_MAX = "#ffffff"
+
 -- ── 设置读取 ───────────────────────────────────────────────────────────────
 
 local function raw(key)
@@ -431,6 +436,35 @@ function M.parseMemPressure(text)
         return 2
     end
     return 1
+end
+
+-- ── 屏幕亮度 → 音量点颜色 ───────────────────────────────────────────────────
+
+local function hexChannels(hex)
+    return tonumber(hex:sub(2, 3), 16) or 0,
+        tonumber(hex:sub(4, 5), 16) or 0,
+        tonumber(hex:sub(6, 7), 16) or 0
+end
+
+local function mixHex(from, to, t)
+    t = M.clamp(t, 0, 1)
+    local r1, g1, b1 = hexChannels(from)
+    local r2, g2, b2 = hexChannels(to)
+    return string.format(
+        "#%02x%02x%02x",
+        math.floor(r1 + (r2 - r1) * t + 0.5),
+        math.floor(g1 + (g2 - g1) * t + 0.5),
+        math.floor(b1 + (b2 - b1) * t + 0.5)
+    )
+end
+
+--- 屏幕亮度 0..1 → 音量点颜色：0 暗黄、0.5 亮黄、1 白（线性插值）
+function M.brightnessColor(level)
+    level = M.clamp(tonumber(level) or 1, 0, 1)
+    if level <= 0.5 then
+        return mixHex(M.BRIGHT_DIM, M.BRIGHT_MID, level / 0.5)
+    end
+    return mixHex(M.BRIGHT_MID, M.BRIGHT_MAX, (level - 0.5) / 0.5)
 end
 
 return M

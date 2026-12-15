@@ -206,6 +206,12 @@ local function render()
     if okDisk and type(diskStats) == "table" then
         diskPct = tonumber(diskStats.usagePercent)
     end
+    -- 音量点颜色跟随屏幕亮度：暗黄 → 亮黄 → 白（没有亮度数据时按最亮处理）
+    local brightness = tonumber(snap.brightness)
+    if brightness == nil then
+        brightness = 1
+    end
+    local dotColor = lb.brightnessColor(brightness)
 
     -- 活动条颜色（原版 ActivityMeter）：CPU ≥75% 橙、≥90% 红；
     -- 内存优先用 PSI 压力（≥2 橙、≥4 红），没有 PSI 时按占用率近似
@@ -262,6 +268,7 @@ local function render()
         memColor = memColor,
         volume = volume and volume.level or 0,
         muted = volume and volume.muted == true or false,
+        dotColor = dotColor,
         wifi = { connected = wifi ~= nil, bars = lb.signalBars(wifi and wifi.signal or 0) },
         battery = battery,
         palette = pal,

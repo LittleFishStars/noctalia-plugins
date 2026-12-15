@@ -119,3 +119,13 @@ eq(psi, 1, "psi normal")
 eq(lb.parseMemPressure("some avg10=12.50 avg60=1.00\nfull avg10=0.00 avg60=0.00\n"), 2, "psi elevated")
 eq(lb.parseMemPressure("some avg10=31.00 avg60=1.00\nfull avg10=0.00 avg60=0.00\n"), 4, "psi critical")
 eq(lb.parseMemPressure("garbage"), nil, "psi garbage")
+
+-- 屏幕亮度 → 音量点颜色（暗黄 → 亮黄 → 白）
+eq(lb.brightnessColor(0), "#7a5a00", "brightness 0 dim yellow")
+eq(lb.brightnessColor(0.25), "#bd9300", "brightness 0.25")
+eq(lb.brightnessColor(0.5), "#ffcc00", "brightness 0.5 bright yellow")
+eq(lb.brightnessColor(0.75), "#ffe680", "brightness 0.75")
+eq(lb.brightnessColor(1), "#ffffff", "brightness 1 white")
+eq(lb.brightnessColor(nil), "#ffffff", "brightness nil defaults white")
+eq(lb.brightnessColor(-1), "#7a5a00", "brightness clamp low")
+eq(lb.brightnessColor(2), "#ffffff", "brightness clamp high")

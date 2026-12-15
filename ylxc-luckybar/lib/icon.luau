@@ -300,7 +300,7 @@ end
 
 -- ── 音量点 ───────────────────────────────────────────────────────────────
 
-local function volumeSvg(volume, muted, ink, showDots)
+local function volumeSvg(volume, muted, color, showDots)
     if not showDots then
         return ""
     end
@@ -317,7 +317,7 @@ local function volumeSvg(volume, muted, ink, showDots)
             '<circle cx="%s" cy="%s" r="1.1" fill="%s" fill-opacity="%s"/>',
             f(x),
             f(y),
-            ink,
+            color,
             f(alpha)
         )
     end
@@ -392,6 +392,7 @@ end
 ---   gpu, disk, cpu, mem   0..1 负载；对应的 *Color 为十六进制（条的颜色）
 ---   布局：左侧 GPU / 磁盘（外→内），中间圆图标，右侧 CPU / 内存（内→外）
 ---   volume          0..1；muted bool
+---   dotColor        音量点颜色（十六进制，跟随屏幕亮度；默认跟随文字色）
 ---   wifi            { connected = bool, bars = 0..3 } 或 nil
 ---   battery         { percent, charging, plug, lowPower } 或 nil
 ---   palette         { on_surface, green, red, yellow } 十六进制
@@ -488,7 +489,7 @@ function M.build(opts)
     -- 环内 Wi-Fi
     iconParts[#iconParts + 1] = wifiSvg(opts.wifi, ink, opts.showWifi ~= false)
     -- 底部音量点
-    iconParts[#iconParts + 1] = volumeSvg(opts.volume or 0, opts.muted == true, ink, opts.showVolume ~= false)
+    iconParts[#iconParts + 1] = volumeSvg(opts.volume or 0, opts.muted == true, opts.dotColor or ink, opts.showVolume ~= false)
     if leftWidth > 0 then
         out[#out + 1] = string.format('<g transform="translate(%s 0)">%s</g>', f(leftWidth), table.concat(iconParts))
     else

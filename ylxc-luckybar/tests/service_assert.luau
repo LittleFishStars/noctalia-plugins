@@ -16,6 +16,8 @@ eq(snap.battery.status, "Discharging", "battery status")
 eq(snap.battery.charging, false, "battery not charging")
 eq(snap.battery.plug, false, "battery not on external power")
 eq(snap.battery.minutes, 211, "battery time left minutes")
+eq(type(snap.brightness), "number", "snapshot brightness number")
+ok(math.abs(snap.brightness - 413 / 552) < 0.001, "brightness ratio from sysfs")
 
 ok(type(snap.volume) == "table", "snapshot volume")
 eq(snap.volume.level, 0.42, "volume level")
