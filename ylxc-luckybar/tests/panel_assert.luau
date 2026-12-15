@@ -40,6 +40,46 @@ contains(text, "YlxcRouter · 74%", "panel wifi current")
 contains(text, "CMCC", "panel wifi list")
 contains(text, "OpenCafe", "panel wifi list open network")
 
+-- 概览每项一行：图标 · 名称 · 占用条 · 百分比，不再有温度/已用总量/交换/剩余时间等明细行
+local cpuRow = findNode(panels.tree, function(n)
+    return n.type == "row"
+        and #n.children == 4
+        and n.children[1].type == "glyph"
+        and n.children[2].props.text == "CPU"
+end)
+ok(cpuRow ~= nil, "overview metric is one horizontal row")
+eq(cpuRow.children[1].props.name, "cpu", "row starts with icon")
+eq(cpuRow.children[2].props.text, "CPU", "row has name")
+eq(cpuRow.children[3].type, "progress", "row has progress bar")
+eq(cpuRow.children[3].props.progress, 0.12, "bar uses metric fraction")
+eq(cpuRow.children[4].props.text, "12%", "row ends with percent")
+eq(cpuRow.children[4].props.textAlign, "end", "percent right aligned")
+local ramRow = findNode(panels.tree, function(n)
+    return n.type == "row"
+        and #n.children == 4
+        and n.children[2].props.text == "Memory"
+end)
+ok(ramRow ~= nil, "memory row same format")
+eq(ramRow.children[4].props.text, "25%", "memory percent")
+local storageRow = findNode(panels.tree, function(n)
+    return n.type == "row"
+        and #n.children == 4
+        and n.children[2].props.text == "Storage"
+end)
+ok(storageRow ~= nil, "storage row same format")
+eq(storageRow.children[4].props.text, "42%", "storage percent")
+local batteryRow = findNode(panels.tree, function(n)
+    return n.type == "row"
+        and #n.children == 4
+        and n.children[2].props.text == "Battery"
+end)
+ok(batteryRow ~= nil, "battery row same format")
+eq(batteryRow.children[4].props.text, "67%", "battery percent")
+ok(not text:find("Temperature", 1, true), "no temperature detail line")
+ok(not text:find("used ", 1, true), "no used/total detail line")
+ok(not text:find("Swap", 1, true), "no swap detail line")
+ok(not text:find("On battery", 1, true), "no battery status detail line")
+
 -- 打开面板时发起了刷新命令
 local function called(needle)
     for _, cmd in ipairs(commandCalls) do

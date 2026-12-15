@@ -241,26 +241,41 @@ local function percentColor(percent, warn, crit)
 end
 
 local function metric(opts)
-    local children = {}
     local color = opts.color or "on_surface"
-    children[#children + 1] = ui.row({ gap = 8, align = "center" }, {
-        ui.glyph({ name = opts.glyph, size = 14, color = color }),
-        ui.label({ text = opts.label, flexGrow = 1 }),
-        ui.label({ text = opts.value, fontWeight = "semibold", color = color }),
+    local rowChildren = {}
+    rowChildren[#rowChildren + 1] = ui.glyph({ name = opts.glyph, size = 14, color = color })
+    rowChildren[#rowChildren + 1] = ui.label({
+        text = opts.label,
+        width = 66,
+        maxLines = 1,
     })
     if type(opts.progress) == "number" then
-        children[#children + 1] = ui.progress({
+        rowChildren[#rowChildren + 1] = ui.progress({
+            flexGrow = 1,
             progress = lb.clamp(opts.progress, 0, 1),
             height = 6,
             radius = 3,
             fill = color,
             track = "surface_variant",
         })
+        rowChildren[#rowChildren + 1] = ui.label({
+            text = opts.value,
+            width = 48,
+            textAlign = "end",
+            fontWeight = "semibold",
+            color = color,
+            maxLines = 1,
+        })
+    else
+        rowChildren[#rowChildren + 1] = ui.label({
+            text = opts.value,
+            flexGrow = 1,
+            textAlign = "end",
+            color = color,
+            maxLines = 1,
+        })
     end
-    if type(opts.detail) == "string" and opts.detail ~= "" then
-        children[#children + 1] = ui.label({ text = opts.detail, color = "on_surface_variant", fontSize = 11 })
-    end
-    return ui.column({ gap = 6 }, children)
+    return ui.row({ gap = 10, align = "center" }, rowChildren)
 end
 
 render = function()
@@ -270,9 +285,7 @@ render = function()
 
     local s = type(snap) == "table" and snap or {}
     local cpu = tonumber(s.cpu) or 0
-    local cpuTemp = tonumber(s.cpuTemp)
     local ram = type(s.ram) == "table" and s.ram or {}
-    local swap = type(s.swap) == "table" and s.swap or {}
     local net = type(s.net) == "table" and s.net or {}
     local battery = type(s.battery) == "table" and s.battery or nil
     local volume = type(s.volume) == "table" and s.volume or { level = 0, muted = false }
@@ -291,59 +304,31 @@ render = function()
     local metrics = {}
 
     local cpuColor = percentColor(cpu, 50, 90)
-    local cpuDetail = " - "
-    if cpuTemp ~= nil then
-        cpuDetail = string.format(lb.tr("panel_temperature", "Temperature %d°C"), lb.round(cpuTemp))
-    else
-        cpuDetail = ""
-    end
     metrics[#metrics + 1] = metric({
         glyph = "cpu",
         label = lb.tr("panel_cpu", "CPU"),
         value = string.format("%d%%", lb.round(cpu)),
         color = cpuColor,
         progress = cpu / 100,
-        detail = cpuDetail,
     })
 
     local ramPct = tonumber(ram.usagePercent) or 0
-    local ramDetail = string.format(
-        lb.tr("panel_used_of", "used %s of %s"),
-        lb.bytes((tonumber(ram.usedMb) or 0) * 1048576),
-        lb.bytes((tonumber(ram.totalMb) or 0) * 1048576)
-    )
-    if (tonumber(swap.totalMb) or 0) > 0 then
-        ramDetail = ramDetail
-            .. string.format(
-                " · %s %s / %s",
-                lb.tr("panel_swap", "Swap"),
-                lb.bytes((tonumber(swap.usedMb) or 0) * 1048576),
-                lb.bytes((tonumber(swap.totalMb) or 0) * 1048576)
-            )
-    end
     metrics[#metrics + 1] = metric({
         glyph = "database",
         label = lb.tr("panel_mem", "Memory"),
         value = string.format("%d%%", lb.round(ramPct)),
         color = percentColor(ramPct, 80, 90),
         progress = ramPct / 100,
-        detail = ramDetail,
     })
 
     if disk ~= nil then
         local diskPct = tonumber(disk.usagePercent) or 0
-        local used = (tonumber(disk.totalBytes) or 0) - (tonumber(disk.freeBytes) or 0)
         metrics[#metrics + 1] = metric({
             glyph = "server",
             label = lb.tr("panel_disk", "Storage"),
             value = string.format("%d%%", lb.round(diskPct)),
             color = percentColor(diskPct, 80, 90),
             progress = diskPct / 100,
-            detail = string.format(
-                lb.tr("panel_used_of", "used %s of %s"),
-                lb.bytes(used),
-                lb.bytes(tonumber(disk.totalBytes) or 0)
-            ),
         })
     end
 
@@ -359,24 +344,12 @@ render = function()
     if battery ~= nil then
         local percent = lb.round(tonumber(battery.percent) or 0)
         local bColor = lb.batteryColor(battery, "on_surface", lb.GREEN, lb.RED)
-        local detail = lb.batteryStatusText(battery)
-        if type(battery.minutes) == "number" and battery.minutes > 0 then
-            local duration = lb.duration(battery.minutes)
-            if duration ~= "" then
-                if battery.charging then
-                    detail = detail .. " · " .. string.format(lb.tr("panel_time_full", "%s until full"), duration)
-                else
-                    detail = detail .. " · " .. string.format(lb.tr("panel_time_left", "%s left"), duration)
-                end
-            end
-        end
         metrics[#metrics + 1] = metric({
             glyph = battery.charging and "battery-charging" or "battery",
             label = lb.tr("panel_battery", "Battery"),
             value = string.format("%d%%", percent),
             color = bColor,
             progress = percent / 100,
-            detail = detail,
         })
     end
 
@@ -613,7 +586,7 @@ render = function()
     local sections = {}
     sections[#sections + 1] = ui.column({ gap = 10, align = "stretch" }, {
         sectionTitle(lb.tr("panel_overview", "Overview"), "gauge"),
-        ui.column({ gap = 14, align = "stretch" }, metrics),
+        ui.column({ gap = 12, align = "stretch" }, metrics),
     })
     sections[#sections + 1] = ui.column({ gap = 10, align = "stretch" }, {
         sectionTitle(lb.tr("panel_volume", "Volume"), "volume"),
