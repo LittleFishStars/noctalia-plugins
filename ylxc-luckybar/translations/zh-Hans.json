@@ -44,7 +44,7 @@
   "panel_wifi_scanning": "正在扫描网络…",
   "settings": {
     "icon_height": {
-      "description": "合成图标在栏内的高度（10–28 像素），宽度按比例自动计算。",
+      "description": "整个图标在栏内的高度（10–32 像素），宽度按比例自动计算。",
       "label": "图标高度（像素）"
     },
     "show_cpu_bars": {

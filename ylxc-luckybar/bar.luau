@@ -87,10 +87,9 @@ end
 local function palette()
     return {
         on_surface = roleColor("on_surface", "#e6e6e6"),
-        accent = roleColor("on_surface", "#e6e6e6"),
-        tertiary = roleColor("tertiary", "#d29922"),
-        error = roleColor("error", "#f85149"),
         green = lb.GREEN,
+        red = lb.RED,
+        yellow = lb.YELLOW,
     }
 end
 
@@ -187,32 +186,47 @@ local function render()
     local volume = type(snap.volume) == "table" and snap.volume or nil
     local wifi = type(snap.wifi) == "table" and snap.wifi or nil
 
-    local memColor = pal.on_surface
-    if ramPct >= 90 then
-        memColor = pal.error
-    elseif ramPct >= 80 then
-        memColor = pal.tertiary
+    -- 活动条颜色（原版 ActivityMeter）：CPU ≥75% 橙、≥90% 红；
+    -- 内存优先用 PSI 压力（≥2 橙、≥4 红），没有 PSI 时按占用率近似
+    local ink = pal.on_surface
+    local cpuColor = ink
+    if cpu >= 90 then
+        cpuColor = pal.red
+    elseif cpu >= 75 then
+        cpuColor = lb.ORANGE
     end
-
-    local batteryColor = lb.batteryColor(battery, pal.on_surface, pal.green, pal.error)
+    local memColor = ink
+    local pressure = tonumber(snap.memPressure)
+    if pressure ~= nil then
+        if pressure >= 4 then
+            memColor = pal.red
+        elseif pressure >= 2 then
+            memColor = lb.ORANGE
+        end
+    elseif ramPct >= 90 then
+        memColor = pal.red
+    elseif ramPct >= 80 then
+        memColor = lb.ORANGE
+    end
 
     local svg, widthUnits, heightUnits = icon.build({
         showCpu = lb.flag("show_cpu_bars", true),
         showMem = lb.flag("show_mem_bars", true),
         showWifi = lb.flag("show_wifi", true),
         showVolume = lb.flag("show_volume_dots", true),
-        cpuBars = lb.bars(cpu / 100),
-        memBars = lb.bars(ramPct / 100),
+        cpu = lb.clamp(cpu / 100, 0, 1),
+        mem = lb.clamp(ramPct / 100, 0, 1),
+        cpuColor = cpuColor,
         memColor = memColor,
-        volumeDots = lb.volumeDots(volume and volume.level or 0, volume and volume.muted == true or false),
-        wifiBars = lb.signalBars(wifi and wifi.signal or 0),
+        volume = volume and volume.level or 0,
+        muted = volume and volume.muted == true or false,
+        wifi = { connected = wifi ~= nil, bars = lb.signalBars(wifi and wifi.signal or 0) },
         battery = battery,
-        batteryColor = batteryColor,
         palette = pal,
     })
 
     local path = svgFile(svg)
-    local height = lb.clamp(lb.round(lb.number("icon_height", 18)), 10, 28)
+    local height = lb.clamp(lb.round(lb.number("icon_height", 20)), 10, 32)
     local width = math.max(1, lb.round(height * widthUnits / heightUnits))
 
     local children = {}

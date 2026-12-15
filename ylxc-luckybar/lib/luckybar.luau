@@ -22,9 +22,11 @@ M.SNAP_KEY = "luckybar.snap" -- service → 栏组件 / 面板
 M.POKE_KEY = "luckybar.poke" -- 面板 → service（立刻重新采样）
 
 -- 语义色（与 LuckyBar 一致：外接电源绿、低电量红），面板与 SVG 共用
-M.GREEN = "#3fb950"
-M.YELLOW = "#d29922"
-M.RED = "#f85149"
+-- 语义色（对齐 macOS 系统色：外接电源绿、低电量模式黄、低电量红、告急橙）
+M.GREEN = "#34c759"
+M.YELLOW = "#ffcc00"
+M.RED = "#ff3b30"
+M.ORANGE = "#ff9500"
 
 -- ── 设置读取 ───────────────────────────────────────────────────────────────
 
@@ -208,7 +210,7 @@ function M.signalBars(signal)
     if type(signal) ~= "number" or signal <= 0 then
         return 0
     end
-    if signal >= 75 then
+    if signal >= 70 then
         return 3
     end
     if signal >= 50 then
@@ -250,6 +252,9 @@ function M.batteryColor(battery, onSurface, green, red)
     end
     if battery.plug then
         return green or M.GREEN
+    end
+    if battery.lowPower then
+        return M.YELLOW
     end
     if (battery.percent or 100) <= 20 then
         return red or M.RED
@@ -403,6 +408,29 @@ function M.parseProcCpu(text)
         return nil
     end
     return { total = total, idle = idle }
+end
+
+--- /proc/pressure/memory → 内存压力等级 1/2/4（对齐原版 macOS memory pressure 的用法）
+--- 取 some avg10：<10 正常（1），10–30 偏高（2），≥30 告急（4）
+function M.parseMemPressure(text)
+    if type(text) ~= "string" then
+        return nil
+    end
+    local line = text:match("some%s+([^\r\n]+)")
+    if line == nil then
+        return nil
+    end
+    local avg = tonumber(line:match("avg10=([%d%.]+)"))
+    if avg == nil then
+        return nil
+    end
+    if avg >= 30 then
+        return 4
+    end
+    if avg >= 10 then
+        return 2
+    end
+    return 1
 end
 
 return M

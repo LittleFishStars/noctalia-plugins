@@ -8,6 +8,8 @@
 | --- | --- |
 | CPU、内存、交换、网速、温度 | `noctalia.systemStats()`；宿主没开系统监控时回退 `noctalia.readFile` 读 `/proc/stat`、`/proc/meminfo`、`/proc/net/dev` |
 | 电池电量 / 充电状态 / 剩余时间 / 外接电源 | `/sys/class/power_supply/BAT*/` 的 `capacity`、`status`、`energy_now`、`power_now`；`Mains`/`USB`/`Wireless` 的 `online` |
+| 低电量模式 | `/sys/firmware/acpi/platform_profile`（`low-power`/`quiet`），否则 `powerprofilesctl get` 为 `power-saver` |
+| 内存压力 | `/proc/pressure/memory` 的 `some avg10`（<10 正常、10–30 偏高、≥30 告急） |
 | 音量、静音、输出设备切换 | `wpctl get-volume @DEFAULT_AUDIO_SINK@`、`wpctl set-volume`、`wpctl set-mute`、`pactl list/show sinks`、`pactl set-default-sink` |
 | Wi-Fi 当前连接、附近网络、连接 | `LC_ALL=C nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list`、`nmcli device wifi connect`（argv 数组，不经过 shell） |
 | 存储占用 | `noctalia.diskStats("/")`（宿主 statvfs 快照） |
@@ -16,12 +18,13 @@
 
 ![合成图标三种状态](docs/icon.png)
 
-图标由 `lib/icon.luau` 生成 SVG 后写进插件数据目录，再交给 `ui.image` 渲染：
+图标几何直接取自上游 `StatusIcon.swift` / `ActivityMeter.swift`（20×20 网格），由 `lib/icon.luau` 生成 SVG 后写进插件数据目录，再交给 `ui.image` 渲染：
 
-- 左侧 3 根 CPU 柱、右侧 3 根内存柱（内存占用 ≥80% 转 tertiary、≥90% 转 error）
-- 电池环按电量画弧：外接电源绿、20% 及以下红、其余跟随主题文字色；充电时环顶多一个绿色闪电
-- 环内是 Wi-Fi 弧线，条数按信号强度（≥75 三弧、≥50 两弧、其余一弧；看不到连接时只有圆点）
-- 环右侧 4 个音量点，按音量点亮，静音时全灭
+- **电池环**：圆心 (10,10)、半径 8.7、线宽 1.9、圆头，从 212° 顺时针扫 244°，底部 116° 缺口正好放音量点；外接电源绿、低电量模式黄、≤20% 红，其余跟随主题文字色
+- **环顶**：充电显示闪电、接通电源未充电显示插头、用电池显示电量数字（矢量笔画，环上自动挖出等宽缺口）
+- **环内 Wi-Fi**：圆点 + 两道 ±45° 弧（半径 3.3 / 6.0，线宽 1.6），信号不足的弧用 0.28 透明度，断网时画斜线
+- **音量点**：4 个点沿半径 8.7 的环排在底部（237°/259°/281°/303°），按 `level*4` 连续渐亮，静音时全部 0.28
+- **活动竖条**：在圆图标右侧，CPU 在前、内存在后（4pt×17pt、圆角 2pt、间距 2.5pt、距图标 4pt），自下而上填充；CPU ≥75% 转橙、≥90% 转红，内存按 PSI 压力 ≥2 转橙、≥4 转红
 - 任一元素都能在设置里关掉，剩余元素自动左移补位
 
 ## 文件结构
@@ -67,7 +70,7 @@ docs/icon.png          图标预览（由 lib/icon.luau 生成）
 | `show_mem_bars` | bool | `true` | 合成图标右侧的内存柱（高占用转色） |
 | `show_wifi` | bool | `true` | 电池环中间的 Wi-Fi 弧线 |
 | `show_volume_dots` | bool | `true` | 电池环右侧的 4 个音量点 |
-| `icon_height` | int（10–28） | `18` | 图标在栏内的高度（像素），宽度按比例自动算 |
+| `icon_height` | int（10–32） | `20` | 整个图标在栏内的高度（像素），宽度按比例自动算 |
 | `show_speed_rx` | bool | `true` | 网速组件里显示下载速率 |
 | `show_speed_tx` | bool | `true` | 网速组件里显示上传速率 |
 
@@ -81,8 +84,8 @@ docs/icon.png          图标预览（由 lib/icon.luau 生成）
 ## 与 macOS 原版的差异
 
 - **刘海两侧的黑色网速条**：Wayland 没有刘海概念，改成独立的 `netspeed` 栏组件（可放栏的任意位置）。
-- **低电量模式黄色**：Linux 没有统一的低电量模式接口（本机也没有 `platform_profile`），暂未实现黄色分支。
-- **蓝牙耳机蓝色图标**：本机未安装 `bluetoothctl`，未实现；需要时可另加一条 `bluetoothctl devices Connected` 采样。
+- **蓝牙耳机蓝色图标**：未实现；需要时可另加一条 `bluetoothctl devices Connected` 采样。
+- **到 100% 的充电/插头语义**：`/sys` 里 `status=Not charging` 且 `online=1` 按原版「插头」处理。
 - **记住 Wi-Fi 密码**：由 NetworkManager 自己管理，插件不落盘任何密码。
 - **钥匙串 / Location 权限 / DMG 公证**：Linux 上不需要。
 

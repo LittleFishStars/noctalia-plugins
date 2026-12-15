@@ -36,7 +36,10 @@ eq(lb.volumeDots(0.5, true), 0, "dots(muted)")
 
 eq(lb.signalBars(0), 0, "signal(0)")
 eq(lb.signalBars(10), 1, "signal(10)")
-eq(lb.signalBars(60), 2, "signal(60)")
+eq(lb.signalBars(49), 1, "signal(49)")
+eq(lb.signalBars(50), 2, "signal(50)")
+eq(lb.signalBars(69), 2, "signal(69)")
+eq(lb.signalBars(70), 3, "signal(70)")
 eq(lb.signalBars(80), 3, "signal(80)")
 
 -- 音量解析
@@ -103,4 +106,16 @@ eq(lb.batteryStatusText({ status = "Discharging", ac = false }), "On battery", "
 eq(lb.batteryColor({ plug = true }, "#fff", "#0f0", "#f00"), "#0f0", "battery plug color")
 eq(lb.batteryColor({ percent = 15, plug = false }, "#fff", "#0f0", "#f00"), "#f00", "battery low color")
 eq(lb.batteryColor({ percent = 60, plug = false }, "#fff", "#0f0", "#f00"), "#fff", "battery normal color")
+eq(lb.batteryColor({ percent = 60, plug = false, lowPower = true }, "#fff", "#0f0", "#f00"), lb.YELLOW, "battery low power color")
 eq(lb.batteryColor(nil, "#fff", "#0f0", "#f00"), "#fff", "battery nil color")
+eq(lb.GREEN, "#34c759", "system green")
+eq(lb.RED, "#ff3b30", "system red")
+eq(lb.YELLOW, "#ffcc00", "system yellow")
+eq(lb.ORANGE, "#ff9500", "system orange")
+
+-- 内存压力（/proc/pressure/memory）
+local psi = lb.parseMemPressure("some avg10=0.02 avg60=1.02 avg300=1.38 total=129779382\nfull avg10=0.01 avg60=0.80 avg300=1.21 total=118406935\n")
+eq(psi, 1, "psi normal")
+eq(lb.parseMemPressure("some avg10=12.50 avg60=1.00\nfull avg10=0.00 avg60=0.00\n"), 2, "psi elevated")
+eq(lb.parseMemPressure("some avg10=31.00 avg60=1.00\nfull avg10=0.00 avg60=0.00\n"), 4, "psi critical")
+eq(lb.parseMemPressure("garbage"), nil, "psi garbage")

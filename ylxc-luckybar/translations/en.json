@@ -44,7 +44,7 @@
   "panel_wifi_scanning": "Scanning networks…",
   "settings": {
     "icon_height": {
-      "description": "Height of the combined icon in the bar (10-28 px). Width follows the ratio.",
+      "description": "Height of the whole icon in the bar (10-32 px). Width follows the ratio.",
       "label": "Icon height (px)"
     },
     "show_cpu_bars": {

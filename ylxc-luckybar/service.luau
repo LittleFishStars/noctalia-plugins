@@ -25,6 +25,7 @@ local externalDirs = {} -- Mains / USB / USB_C / Wireless，任一 online=1 即�
 local ticks = 0
 local lastCpu = nil -- 回退路径：{ total, idle }
 local lastNet = nil -- 回退路径：{ rx, tx, at }
+local lowPower = false -- 低电量模式：platform_profile / power-profiles-daemon
 
 -- ── 读 sysfs ───────────────────────────────────────────────────────────────
 
@@ -95,6 +96,7 @@ local function readBattery()
         full = full,
         plug = ac or charging or full,
         ac = ac,
+        lowPower = lowPower,
         minutes = minutes,
     }
 end
@@ -149,6 +151,10 @@ local function sampleSystem()
     local ok, stats = pcall(noctalia.systemStats)
     local have = ok and type(stats) == "table"
 
+    local pressure = lb.parseMemPressure(readText("/proc/pressure/memory"))
+    if pressure ~= nil then
+        snap.memPressure = pressure
+    end
     if have then
         if type(stats.cpu) == "table" then
             snap.cpu = tonumber(stats.cpu.usagePercent)
@@ -210,6 +216,25 @@ end
 local function commandExists(name)
     local ok, exists = pcall(noctalia.commandExists, name)
     return ok and exists == true
+end
+
+--- 低电量模式：优先读 /sys/firmware/acpi/platform_profile，否则用 power-profiles-daemon
+local function samplePowerProfile()
+    local profile = readText("/sys/firmware/acpi/platform_profile")
+    if profile ~= "" then
+        lowPower = profile == "low-power" or profile == "quiet"
+        return
+    end
+    if not commandExists("powerprofilesctl") then
+        lowPower = false
+        return
+    end
+    noctalia.runAsync({ "powerprofilesctl", "get" }, function(res)
+        if type(res) == "table" and res.exitCode == 0 then
+            local name = lb.trim(res.stdout)
+            lowPower = name == "power-saver" or name == "low-power"
+        end
+    end, 1500)
 end
 
 local function publish()
@@ -275,6 +300,7 @@ local function init()
     end
     initialized = true
     detectDevices()
+    samplePowerProfile()
 
     noctalia.state.watch(POKE, function()
         sampleSystem()
@@ -310,6 +336,9 @@ function update()
     end
     if ticks == 1 or ticks % 5 == 0 then
         sampleWifi()
+    end
+    if ticks % 10 == 0 then
+        samplePowerProfile()
     end
 end
 

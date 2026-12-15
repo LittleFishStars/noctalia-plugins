@@ -59,9 +59,9 @@ description_key = "settings.show_volume_dots.description"
 [[setting]]
 key = "icon_height"
 type = "int"
-default = 18
+default = 20
 min = 10
-max = 28
+max = 32
 label_key = "settings.icon_height.label"
 description_key = "settings.icon_height.description"
 
