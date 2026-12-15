@@ -1,20 +1,7 @@
 --!nocheck
--- ══════════════════════════════════════════════════════════════════════════
--- tests/env.luau —— 测试用的假宿主与断言辅助
---
--- 由 tests/run.sh 把它、被测源码、tests/*.lua 断言拼成同一个文件后交给 luau
--- 执行（原因同 ylxc-flclash：luau CLI 的 require 隔离全局环境，且没有 io 库）。
---
--- 假宿主实现：
---   noctalia.*    getConfig / tr / getColor / systemStats / runAsync（同步 canned）
---                 readFile（procFiles + fs）/ listDir / writeFile / fileExists /
---                 removeFile / pluginDataDir / json.decode / diskStats / state
---   ui.*          记录树节点（type / props / children）
---   barWidget.*   记录 render 树与 tooltip
---   panel.*       记录 render 树与 close
--- ══════════════════════════════════════════════════════════════════════════
-
--- ── 断言与树遍历 ───────────────────────────────────────────────────────────
+-- Fake host and assertion helpers for the offline test suite (no real processes,
+-- files or shell are touched). tests/run.sh concatenates this file with the code
+-- under test and the assertion files, then runs them with the luau CLI.
 
 function eq(actual, expected, label)
     if actual ~= expected then
@@ -88,8 +75,6 @@ function findAll(tree, pred)
     end)
     return out
 end
-
--- ── 假状态 ──────────────────────────────────────────────────────────────────
 
 cfgTable = {
     show_cpu_bars = true,
@@ -275,8 +260,6 @@ noctalia = {
         end,
     },
 }
-
--- ── 假 UI ───────────────────────────────────────────────────────────────────
 
 local function makeNode(kind)
     return function(props, children)

@@ -1,7 +1,6 @@
 --!nocheck
--- service.luau（后台采样服务）的快照断言
 
-local snap = stateTable["luckybar.snap"]
+local snap = stateTable["superbar.snap"]
 ok(type(snap) == "table", "service publishes a snapshot on load")
 
 eq(snap.cpu, 12, "snapshot cpu")
@@ -38,16 +37,14 @@ end
 ok(called("wpctl get-volume @DEFAULT_AUDIO_SINK@"), "service samples volume")
 ok(called("nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list"), "service samples wifi")
 
--- 一帧采样：battery 重新读取
 procFiles["/sys/class/power_supply/AC0/online"] = "1\n"
 procFiles["/sys/class/power_supply/BAT0/status"] = "Charging\n"
-setState("luckybar.poke", os.time())
-snap = stateTable["luckybar.snap"]
+setState("superbar.poke", os.time())
+snap = stateTable["superbar.snap"]
 eq(snap.battery.charging, true, "poke resamples charging")
 eq(snap.battery.plug, true, "poke resamples plug")
 eq(snap.battery.status, "Charging", "poke resamples status")
 
--- 宿主 systemStats 不可用时的 /proc 回退（第一次采样没有差值，第二次有）
 fakeStats = nil
 procFiles["/proc/meminfo"] = "MemTotal: 16000 kB\nMemAvailable: 4000 kB\n"
 procFiles["/proc/net/dev"] =
@@ -65,7 +62,7 @@ procFiles["/proc/net/dev"] =
     .. " face |bytes packets errs drop fifo frame compressed multicast|bytes packets errs drop fifo colls carrier compressed\n"
     .. " eth0: 3000 10 0 0 0 0 0 0 5000 20 0 0 0 0 0 0\n"
 update()
-snap = stateTable["luckybar.snap"]
+snap = stateTable["superbar.snap"]
 eq(snap.ram.usedMb, 12, "fallback ram usedMb (12000 kB)")
 ok(tonumber(snap.cpu) ~= nil, "fallback cpu is a number")
 ok(type(snap.net) == "table", "fallback net exists")

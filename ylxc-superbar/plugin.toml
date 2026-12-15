@@ -1,32 +1,23 @@
-# ══════════════════════════════════════════════════════════════════════════
-# ylxc/luckybar —— LuckyBar 的 Linux / Noctalia 实现
+# SuperBar: one combined bar icon for battery, Wi-Fi, volume, GPU, disk, CPU and
+# memory, with an optional network speed widget and a details panel.
 #
-# 一个合成栏图标：CPU 柱 · 电池环（环内 Wi-Fi，充电时环顶闪电）· 音量点 · 内存柱；
-# 另带一个可选的实时网速栏组件，左键打开详情面板（CPU / 内存 / 存储 / 电池 /
-# 网速 / 音量与输出设备 / Wi-Fi 列表与连接）。
-#
-#   bar.luau       栏图标（合成图标，SVG → ui.image）
-#   netspeed.luau  实时网速条（可选栏组件）
-#   service.luau   后台采样：sysfs 电池、wpctl 音量、nmcli Wi-Fi、systemStats
-#   panel.luau     详情面板（概览 + 音量 + Wi-Fi）
-#   lib/luckybar.luau   共享设置、格式化、解析
-#   lib/icon.luau       SVG 合成图标生成
-#
-# 本地校验：noctalia plugins lint ~/.local/share/noctalia/plugins/ylxc-luckybar
-# ══════════════════════════════════════════════════════════════════════════
+# Entries:
+#   bar.luau       combined bar icon (SVG rendered through ui.image)
+#   netspeed.luau  optional live network speed bar widget
+#   service.luau   background sampler (battery, volume, Wi-Fi, GPU, brightness, ...)
+#   panel.luau     details panel (overview, volume outputs, Wi-Fi networks)
+#   lib/           shared helpers and SVG icon builder
 
 author = "ylxc"
-id = "ylxc/luckybar"
-name = "LuckyBar"
-description = "One combined bar icon for battery, Wi-Fi and volume, with live CPU and memory bars, network speed and a details panel."
+id = "ylxc/superbar"
+name = "SuperBar"
+description = "One combined bar icon for battery, Wi-Fi, volume, GPU, disk, CPU and memory, with network speed and a details panel."
 license = "MIT"
-version = "0.1.0"
-plugin_api = 26
+version = "1.0.0"
+plugin_api = 43
 icon = "battery-charging"
-dependencies = []
-tags = ["system", "monitor", "bar", "panel"]
-
-# ── 插件级设置（栏组件、网速组件与面板共用） ──────────────────────────────
+dependencies = ["env", "nmcli", "pactl", "powerprofilesctl", "wpctl"]
+tags = ["bar", "panel", "system", "utility"]
 
 [[setting]]
 key = "show_cpu_bars"
@@ -93,35 +84,27 @@ default = true
 label_key = "settings.show_speed_tx.label"
 description_key = "settings.show_speed_tx.description"
 
-# ── 栏组件：合成图标 ────────────────────────────────────────────────────────
-
 [[widget]]
 id = "icon"
 entry = "bar.luau"
 
   [widget.actions]
-  left = "panel-toggle ylxc/luckybar:panel"
+  left = "panel-toggle ylxc/superbar:panel"
   middle = "settings-open-widget"
   right = "none"
-
-# ── 栏组件：实时网速条（可选） ──────────────────────────────────────────────
 
 [[widget]]
 id = "netspeed"
 entry = "netspeed.luau"
 
   [widget.actions]
-  left = "panel-toggle ylxc/luckybar:panel"
+  left = "panel-toggle ylxc/superbar:panel"
   middle = "settings-open-widget"
   right = "none"
-
-# ── 后台服务：采样快照 ──────────────────────────────────────────────────────
 
 [[service]]
 id = "service"
 entry = "service.luau"
-
-# ── 详情面板 ────────────────────────────────────────────────────────────────
 
 [[panel]]
 id = "panel"

@@ -1,18 +1,10 @@
 --!nocheck
--- ══════════════════════════════════════════════════════════════════════════
--- bar.luau —— 栏上的合成图标（LuckyBar 本体）
---
--- 图标从左到右：CPU 柱 · 电池环（环内是 Wi-Fi，充电时环顶有闪电）· 音量点 · 内存柱。
--- 图标按当前快照生成 SVG，写进插件数据目录后交给 ui.image 渲染；同样的图标内容
--- 只写一次（按内容哈希命名），旧文件按 48 个上限轮换删除。
---
--- 交互（设置 → 栏组件手势里可改绑）：
---   左键：打开详情面板
---   右键：立刻让 service 重新采样（立刻刷新）
---   滚轮：切换显示（无）
--- ══════════════════════════════════════════════════════════════════════════
+-- SuperBar bar widget: draws one combined icon (GPU/disk bars, battery ring with
+-- Wi-Fi inside, brightness-tinted volume dots, CPU/memory bars) as an SVG that is
+-- written to the plugin data dir and rendered with ui.image.
+-- Left click opens the details panel; right click asks the service to resample.
 
-local lb = require("./lib/luckybar.luau")
+local lb = require("./lib/superbar.luau")
 local icon = require("./lib/icon.luau")
 
 local MAX_FILES = 48
@@ -20,8 +12,6 @@ local MAX_FILES = 48
 local snap = noctalia.state.get(lb.SNAP_KEY) or {}
 local iconDir = nil
 local files = {}
-
--- ── 图标文件 ───────────────────────────────────────────────────────────────
 
 local function instanceDir()
     if iconDir ~= nil then
@@ -31,7 +21,6 @@ local function instanceDir()
     if not ok or type(dir) ~= "string" or dir == "" then
         return nil
     end
-    -- 每个组件实例一个子目录（不同显示器可能有多个实例）；目录名用表地址，进程内唯一
     local id = tostring({}):gsub("[^%w]", "")
     iconDir = dir .. "/icons/" .. id
     local okMkdir = pcall(noctalia.mkdirAll, iconDir)
@@ -39,7 +28,6 @@ local function instanceDir()
         iconDir = nil
         return nil
     end
-    -- 上次残留（同地址被复用）先清掉
     local okList, existing = pcall(noctalia.listDir, iconDir)
     if okList and type(existing) == "table" then
         for _, name in ipairs(existing) do
@@ -74,8 +62,6 @@ local function svgFile(svg)
     return path
 end
 
--- ── 主题色 ─────────────────────────────────────────────────────────────────
-
 local function roleColor(role, fallback)
     local ok, value = pcall(noctalia.getColor, role)
     if ok and type(value) == "string" and #value >= 7 then
@@ -92,8 +78,6 @@ local function palette()
         yellow = lb.YELLOW,
     }
 end
-
--- ── 提示文字 ───────────────────────────────────────────────────────────────
 
 local function batteryText(battery)
     local percent = lb.round(battery.percent or 0)
@@ -189,8 +173,6 @@ local function buildTooltip(diskPct)
     return rows
 end
 
--- ── 渲染 ───────────────────────────────────────────────────────────────────
-
 local function render()
     local pal = palette()
     local cpu = tonumber(snap.cpu) or 0
@@ -200,21 +182,17 @@ local function render()
     local wifi = type(snap.wifi) == "table" and snap.wifi or nil
     local gpuPct = type(snap.gpu) == "table" and (tonumber(snap.gpu.usagePercent) or 0) or 0
 
-    -- 磁盘占用（根文件系统）：宿主 statvfs 快照
     local diskPct = nil
     local okDisk, diskStats = pcall(noctalia.diskStats, "/")
     if okDisk and type(diskStats) == "table" then
         diskPct = tonumber(diskStats.usagePercent)
     end
-    -- 音量点颜色跟随屏幕亮度：暗黄 → 亮黄 → 白（没有亮度数据时按最亮处理）
     local brightness = tonumber(snap.brightness)
     if brightness == nil then
         brightness = 1
     end
     local dotColor = lb.brightnessColor(brightness)
 
-    -- 活动条颜色（原版 ActivityMeter）：CPU ≥75% 橙、≥90% 红；
-    -- 内存优先用 PSI 压力（≥2 橙、≥4 红），没有 PSI 时按占用率近似
     local ink = pal.on_surface
     local cpuColor = ink
     if cpu >= 90 then
@@ -235,7 +213,6 @@ local function render()
     elseif ramPct >= 80 then
         memColor = lb.ORANGE
     end
-    -- 左侧两根：GPU 与 CPU 同阈值；磁盘按占用率 ≥80% 橙、≥90% 红
     local gpuColor = ink
     if gpuPct >= 90 then
         gpuColor = pal.red
@@ -296,8 +273,6 @@ local function render()
     barWidget.setTooltip(buildTooltip(diskPct))
 end
 
--- ── 订阅与回调 ─────────────────────────────────────────────────────────────
-
 noctalia.state.watch(lb.SNAP_KEY, function(value)
     if type(value) == "table" then
         snap = value
@@ -311,7 +286,7 @@ function update()
 end
 
 function onClick()
-    noctalia.togglePanel("ylxc/luckybar:panel")
+    noctalia.togglePanel("ylxc/superbar:panel")
 end
 
 function onRightClick()
@@ -322,6 +297,6 @@ function onIpc(event, _payload)
     if event == "refresh" or event == "poke" then
         pcall(noctalia.state.set, lb.POKE_KEY, os.time())
     elseif event == "panel" then
-        noctalia.togglePanel("ylxc/luckybar:panel")
+        noctalia.togglePanel("ylxc/superbar:panel")
     end
 end

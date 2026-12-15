@@ -30,7 +30,7 @@
   "panel_temperature": "温度 %d°C",
   "panel_time_full": "还需 %s 充满",
   "panel_time_left": "剩余 %s",
-  "panel_title": "LuckyBar",
+  "panel_title": "SuperBar",
   "panel_unmute": "取消静音",
   "panel_used_of": "已用 %s / 共 %s",
   "panel_volume": "音量",
@@ -50,7 +50,7 @@
       "label": "图标高度（像素）"
     },
     "show_cpu_bars": {
-      "description": "在合成图标左侧显示 CPU 活动柱。",
+      "description": "在合成图标右侧显示 CPU 活动柱。",
       "label": "CPU 柱"
     },
     "show_disk_bars": {
@@ -62,7 +62,7 @@
       "label": "GPU 竖条"
     },
     "show_mem_bars": {
-      "description": "在合成图标右侧显示内存柱；占用率高时会变成橙色或红色。",
+      "description": "在合成图标最右侧显示内存柱；内存压力高时会变成橙色或红色。",
       "label": "内存柱"
     },
     "show_speed_rx": {

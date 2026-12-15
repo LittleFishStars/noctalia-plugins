@@ -30,7 +30,7 @@
   "panel_temperature": "Temperature %d°C",
   "panel_time_full": "%s until full",
   "panel_time_left": "%s left",
-  "panel_title": "LuckyBar",
+  "panel_title": "SuperBar",
   "panel_unmute": "Unmute",
   "panel_used_of": "used %s of %s",
   "panel_volume": "Volume",
@@ -50,7 +50,7 @@
       "label": "Icon height (px)"
     },
     "show_cpu_bars": {
-      "description": "Show the CPU activity bars on the left of the combined icon.",
+      "description": "Show the CPU activity bar on the right of the combined icon.",
       "label": "CPU bars"
     },
     "show_disk_bars": {
@@ -62,7 +62,7 @@
       "label": "GPU bar"
     },
     "show_mem_bars": {
-      "description": "Show the memory bars on the right of the combined icon. They turn orange or red when memory usage is high.",
+      "description": "Show the memory activity bar at the far right of the combined icon. It turns orange or red under memory pressure.",
       "label": "Memory bars"
     },
     "show_speed_rx": {

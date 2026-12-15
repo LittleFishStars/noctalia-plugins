@@ -1,17 +1,9 @@
 --!nocheck
--- ══════════════════════════════════════════════════════════════════════════
--- panel.luau —— LuckyBar 详情面板
---
--- 点击栏上的 LuckyBar 图标打开（或 `noctalia msg panel-toggle ylxc/luckybar:panel`）：
---   * 概览：CPU、内存（含交换）、存储（/）、网络速度、电池
---   * 音量：滑块 + 静音 + 输出设备列表（pactl）
---   * Wi-Fi：当前连接 + 附近的网络列表，点击连接；需要密码时展开输入框
---
--- 可操作项都是异步子进程（argv 数组，不经过 shell，SSID / 密码不会被转义问题影响）。
--- 快照来自 service 写入的共享状态；面板打开时随快照重绘。
--- ══════════════════════════════════════════════════════════════════════════
+-- SuperBar details panel: compact overview rows (CPU, memory, storage, battery,
+-- brightness, network), volume slider/mute/output list and a Wi-Fi network list
+-- with password prompt. Both lists are collapsible.
 
-local lb = require("./lib/luckybar.luau")
+local lb = require("./lib/superbar.luau")
 
 local open = false
 local outputsExpanded = true
@@ -30,7 +22,7 @@ local audioError = nil
 local message = nil
 local pendingVolume = nil -- { level, at }
 
-local render -- 前向声明
+local render
 
 local function poke()
     pcall(noctalia.state.set, lb.POKE_KEY, os.time())
@@ -46,8 +38,6 @@ local function maybeRender()
         render()
     end
 end
-
--- ── 数据刷新 ───────────────────────────────────────────────────────────────
 
 local function refreshWifi()
     if not commandExists("nmcli") then
@@ -122,8 +112,6 @@ local function refreshAll()
     refreshSinks()
     poke()
 end
-
--- ── 操作 ───────────────────────────────────────────────────────────────────
 
 local function currentVolume()
     if pendingVolume ~= nil then
@@ -223,8 +211,6 @@ local function connectWifi(ssid, password)
     maybeRender()
 end
 
--- ── 渲染 ───────────────────────────────────────────────────────────────────
-
 local function sectionTitle(text, glyphName)
     return ui.row({ gap = 8, align = "center" }, {
         ui.glyph({ name = glyphName, size = 14, color = "primary" }),
@@ -246,7 +232,6 @@ local function metric(opts)
     local color = opts.color or "on_surface"
     local rowChildren = {}
     rowChildren[#rowChildren + 1] = ui.glyph({ name = opts.glyph, size = 14, color = color })
-    -- 名称放进定宽容器，保证所有指标的占用条起点对齐
     rowChildren[#rowChildren + 1] = ui.row({ width = 70, align = "center" }, {
         ui.label({ text = opts.label, maxLines = 1 }),
     })
@@ -257,7 +242,7 @@ local function metric(opts)
             height = 6,
             radius = 3,
             fill = color,
-            track = "surface_variant",
+            track = "surface_container",
         })
         rowChildren[#rowChildren + 1] = ui.label({
             text = opts.value,
@@ -294,14 +279,12 @@ render = function()
     local muted = volume.muted == true
     local wifi = type(s.wifi) == "table" and s.wifi or nil
 
-    -- 磁盘（宿主 statvfs 快照）
     local disk = nil
     local okDisk, diskStats = pcall(noctalia.diskStats, "/")
     if okDisk and type(diskStats) == "table" then
         disk = diskStats
     end
 
-    -- ── 概览 ──
     local metrics = {}
 
     local cpuColor = percentColor(cpu, 50, 90)
@@ -345,7 +328,6 @@ render = function()
         })
     end
 
-    -- 屏幕亮度（与栏上音量点颜色同源）
     local brightness = tonumber(s.brightness)
     if brightness ~= nil then
         local pct = lb.round(lb.clamp(brightness, 0, 1) * 100)
@@ -358,7 +340,6 @@ render = function()
         })
     end
 
-    -- 网络放最后
     local rx = tonumber(net.rxBytesPerSec) or 0
     local tx = tonumber(net.txBytesPerSec) or 0
     metrics[#metrics + 1] = metric({
@@ -368,7 +349,6 @@ render = function()
         color = "on_surface",
     })
 
-    -- ── 音量 ──
     local volumeChildren = {}
     local volumeRow = {}
     volumeRow[#volumeRow + 1] = ui.glyph({
@@ -563,7 +543,6 @@ render = function()
                 onClick = clickHandler,
             }, rowChildren)
 
-            -- 需要密码时展开输入框
             if wifiTarget == network.ssid and secured then
                 local pwChildren = {}
                 pwChildren[#pwChildren + 1] = ui.input({
@@ -616,7 +595,6 @@ render = function()
     end
     end
 
-    -- ── 总装 ──
     local sections = {}
     sections[#sections + 1] = ui.column({ gap = 10, align = "stretch" }, {
         sectionTitle(lb.tr("panel_overview", "Overview"), "gauge"),
@@ -639,8 +617,6 @@ render = function()
 
     panel.render(ui.column({ flexGrow = 1, gap = 14, align = "stretch" }, rootChildren))
 end
-
--- ── 生命周期 ───────────────────────────────────────────────────────────────
 
 function onOpen(_context)
     open = true

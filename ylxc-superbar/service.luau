@@ -1,35 +1,23 @@
 --!nocheck
--- ══════════════════════════════════════════════════════════════════════════
--- service.luau —— 后台采样，把一份快照写进插件共享状态
---
--- 每 1 秒：
---   * CPU / 内存 / 网速：优先 noctalia.systemStats()（宿主已做差值）；
---     宿主没开系统监控时退回到 /proc/stat、/proc/meminfo、/proc/net/dev
---   * 电池：/sys/class/power_supply/BAT*/ 的 capacity/status/energy_now/power_now
---     以及 AC 适配器的 online（判定「外接电源」）
--- 每 2 秒：wpctl get-volume @DEFAULT_AUDIO_SINK@
--- 每 5 秒：LC_ALL=C nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list
---
--- 面板发来的 "luckybar.poke" 会立刻触发一轮采样（切了 Wi-Fi / 音量之后不用等）。
--- 快照写到 noctalia.state 的 "luckybar.snap"，bar / netspeed / panel 用 watch 订阅。
--- ══════════════════════════════════════════════════════════════════════════
+-- SuperBar background service: samples CPU/RAM/network (noctalia.systemStats with
+-- /proc fallback), battery and AC state (sysfs), screen brightness (backlight
+-- sysfs), memory pressure (PSI), GPU usage, volume (wpctl), Wi-Fi (nmcli) and the
+-- power profile, then publishes one snapshot through noctalia.state.
 
-local lb = require("./lib/luckybar.luau")
+local lb = require("./lib/superbar.luau")
 
 local SNAP = lb.SNAP_KEY
 local POKE = lb.POKE_KEY
 
 local snap = {}
 local batteryDir = nil
-local externalDirs = {} -- Mains / USB / USB_C / Wireless，任一 online=1 即外接电源
+local externalDirs = {}
 local ticks = 0
-local lastCpu = nil -- 回退路径：{ total, idle }
-local lastNet = nil -- 回退路径：{ rx, tx, at }
-local lowPower = false -- 低电量模式：platform_profile / power-profiles-daemon
-local gpuFreqPath = nil -- Intel i915 回退：{ act = gt_act_freq_mhz, max = gt_max_freq_mhz }
-local backlightDir = nil -- 屏幕亮度：/sys/class/backlight/<设备>
-
--- ── 读 sysfs ───────────────────────────────────────────────────────────────
+local lastCpu = nil
+local lastNet = nil
+local lowPower = false
+local gpuFreqPath = nil
+local backlightDir = nil
 
 local function readText(path)
     local ok, text = pcall(noctalia.readFile, path)
@@ -57,7 +45,6 @@ local function detectDevices()
     end
 end
 
---- Intel i915 没有 gpu_busy_percent，找出 gt_act_freq_mhz / gt_max_freq_mhz 作为近似
 local function detectGpu()
     gpuFreqPath = nil
     local ok, names = pcall(noctalia.listDir, "/sys/class/drm")
@@ -76,7 +63,6 @@ local function detectGpu()
     end
 end
 
---- 背光设备：/sys/class/backlight/* 里第一个有 max_brightness 的
 local function detectBacklight()
     backlightDir = nil
     local ok, names = pcall(noctalia.listDir, "/sys/class/backlight")
@@ -150,9 +136,6 @@ local function readBattery()
     }
 end
 
--- ── 系统指标 ───────────────────────────────────────────────────────────────
-
---- 宿主关闭系统监控时的回退（CPU 需要两次采样做差）
 local function procSample()
     local cpu = nil
     local okStat, stat = pcall(noctalia.readFile, "/proc/stat")
@@ -235,7 +218,6 @@ local function sampleSystem()
         end
     end
 
-    -- GPU 使用率：宿主没给（如 Intel i915 没有 gpu_busy_percent）时用频率近似
     if gpuFreqPath ~= nil and (snap.gpu == nil or snap.gpu.usagePercent == nil) then
         local act = tonumber(readText(gpuFreqPath.act))
         local max = tonumber(readText(gpuFreqPath.max))
@@ -247,7 +229,6 @@ local function sampleSystem()
     end
 
     if have then
-        -- 宿主给什么用什么；缺的字段用 /proc 补
         if snap.cpu == nil or snap.ram == nil or snap.net == nil then
             local cpu, ram, net = procSample()
             if snap.cpu == nil then
@@ -261,7 +242,6 @@ local function sampleSystem()
             end
         end
     else
-        -- 宿主没开系统监控（或调用失败）：整份回退到 /proc
         local cpu, ram, net = procSample()
         if cpu ~= nil then
             snap.cpu = cpu
@@ -279,14 +259,11 @@ local function sampleSystem()
     end
 end
 
--- ── 子进程采样（音量 / Wi-Fi） ─────────────────────────────────────────────
-
 local function commandExists(name)
     local ok, exists = pcall(noctalia.commandExists, name)
     return ok and exists == true
 end
 
---- 低电量模式：优先读 /sys/firmware/acpi/platform_profile，否则用 power-profiles-daemon
 local function samplePowerProfile()
     local profile = readText("/sys/firmware/acpi/platform_profile")
     if profile ~= "" then
@@ -309,7 +286,7 @@ local function publish()
     snap.t = os.time()
     local ok, err = pcall(noctalia.state.set, SNAP, snap)
     if not ok then
-        noctalia.log("[luckybar] state.set 失败: " .. tostring(err))
+        noctalia.log("[superbar] state.set failed: " .. tostring(err))
     end
 end
 
@@ -357,8 +334,6 @@ local function sampleWifi()
         publish()
     end, 4000)
 end
-
--- ── 生命周期 ───────────────────────────────────────────────────────────────
 
 local initialized = false
 

@@ -1,23 +1,8 @@
 --!nocheck
--- ══════════════════════════════════════════════════════════════════════════
--- lib/icon.luau —— 按原版 LuckyBar 的几何画合成图标（SVG）
---
--- 几何直接取自 KirinAu/LuckyBar 的 Sources/LuckyBar/StatusIcon.swift 与
--- ActivityMeter.swift（20 x 20 网格，AppKit 的 y 轴向上；这里统一换算成 y 向下）：
---
---   * 电池环：圆心 (10,10)，半径 8.7，线宽 1.9，圆头；从 212° 顺时针扫 244°，
---     底部留 116° 缺口给音量点
---   * 环顶：充电显示闪电、接通电源未充电显示插头、用电池显示电量数字，
---     并在环上挖出等宽的缺口（原版用 clear 混合擦除，这里改成把弧切成两段）
---   * Wi-Fi：顶点 (10, 6.7)，圆点半径 1.15，两道弧半径 3.3 / 6.0、±45°、
---     线宽 1.6 圆头；信号不足的弧用 0.28 透明度，断网时画斜线
---   * 音量点：在半径 8.7 的环上，角度 237° / 259° / 281° / 303°，半径 1.1，
---     透明度 0.28 + 0.72 * clamp(level*4 - i)（连续渐亮，不是按格跳）
---   * 活动竖条：在图标右侧（原版 ActivityMeter），宽 4pt、高 17pt、圆角 2pt、
---     间距 2.5pt、距图标 4pt；轨道 0.28 透明度，填充自下而上（至少 2pt）
---
--- 只负责生成 SVG 文本，不碰文件系统。
--- ══════════════════════════════════════════════════════════════════════════
+-- SVG builder for the SuperBar icon. Geometry follows KirinAu/LuckyBar's
+-- StatusIcon.swift and ActivityMeter.swift (20x20 grid): battery ring open at the
+-- bottom with volume dots, power glyph or percentage at the top, Wi-Fi in the
+-- centre, GPU/disk bars on the left and CPU/memory bars on the right.
 
 local M = {}
 
@@ -29,7 +14,6 @@ local DIM = 0.28
 local SWEEP = 244
 local START = 212
 
--- ActivityMeter 的尺寸（原版单位 pt；图标 20 单位 = 24pt，按 20/24 换算成 20 网格单位）
 local PT = 20 / 24
 local BAR_LEADING = 4 * PT
 local BAR_WIDTH = 4 * PT
@@ -43,21 +27,16 @@ local function f(v)
     return string.format("%.3f", v)
 end
 
--- 20 网格里 AppKit 坐标 (x,y) → SVG (x, 20-y)
 local function p(x, y)
     return f(x), f(SIDE - y)
 end
 
--- ── 环 ───────────────────────────────────────────────────────────────────
-
---- 角度参数 t（0..1）→ 圆上坐标（SVG y 向下）；角度从 212° 顺时针扫 244°
 local function ringPoint(r, t)
     local deg = START - SWEEP * t
     local rad = math.rad(deg)
     return CENTER + r * math.cos(rad), CENTER - r * math.sin(rad)
 end
 
---- t 区间 [a,b] 与顶部缺口 [g0,g1] 求差，返回若干连续段
 local function subtractGap(a, b, g0, g1, hasGap)
     local out = {}
     if b <= a then
@@ -105,7 +84,6 @@ local function arcSegments(r, color, opacity, width, t0, t1, g0, g1, hasGap)
     return table.concat(out)
 end
 
---- 圆头端帽（环两端 / 进度端点用；缺口边缘保持平头）
 local function capDot(r, t, color, opacity, width)
     local x, y = ringPoint(r, t)
     local radius = width / 2
@@ -123,7 +101,6 @@ local function inGap(t, g0, g1, hasGap)
     return hasGap and t > g0 and t < g1
 end
 
---- 画一段环：track 或 progress。fraction 0..1，t0 固定 0。
 local function ringStroke(fraction, color, opacity, gap, hasGap)
     if fraction <= 0 then
         return ""
@@ -131,10 +108,8 @@ local function ringStroke(fraction, color, opacity, gap, hasGap)
     local out = {}
     out[#out + 1] = arcSegments(RADIUS, color, opacity, RING_WIDTH, 0, fraction, gap[1], gap[2], hasGap)
 
-    -- 起点端帽（t=0，永远不在顶部缺口里）
     out[#out + 1] = capDot(RADIUS, 0, color, opacity, RING_WIDTH)
 
-    -- 终点端帽：t=1（整圈 / track）或进度端点；落进缺口时原版会被擦掉，这里不加
     local endT = fraction
     if endT > 0.0005 and endT < 0.9995 or (fraction >= 0.9995 and not hasGap) then
         if not inGap(endT, gap[1], gap[2], hasGap) then
@@ -144,9 +119,6 @@ local function ringStroke(fraction, color, opacity, gap, hasGap)
     return table.concat(out)
 end
 
--- ── 环顶的电源标记 / 电量数字 ──────────────────────────────────────────────
-
--- 原版 StatusIcon.drawPower 的闪电顶点（AppKit 坐标，y 向上）
 local BOLT = {
     { 10.9, 20 },
     { 7.6, 16.3 },
@@ -165,9 +137,7 @@ local function boltSvg(color)
     return string.format('<path d="M %s Z" fill="%s"/>', table.concat(parts, " L "), color)
 end
 
---- 接通电源但未充电：竖着的插头（两根插脚、机身、一截线），坐标来自原版
 local function plugSvg(color)
-    -- 插脚 (8.5,18,0.9,2) 与 (10.6,18,0.9,2)：y 向上坐标 → SVG 顶部
     local prongY = SIDE - 18 - 2 -- = 0
     local bodyY = SIDE - 15.4 - 2.9
     local cordY = SIDE - 14.2 - 1.5
@@ -187,7 +157,6 @@ local function plugSvg(color)
     )
 end
 
--- 数字是矢量笔画（不依赖 SVG 文字渲染）：每个数字占 3.3 x 5.0 的格子
 local DIGIT_ADVANCE = 3.7
 local DIGIT_TOP = 0.8
 
@@ -204,7 +173,6 @@ local DIGIT_PATHS = {
     ["9"] = "M 0.4 4.4 Q 1.0 5 1.8 5 Q 3.3 5 3.3 2.4 V 1.4 Q 3.3 0 1.7 0 Q 0.1 0 0.1 1.5 Q 0.1 2.9 1.6 2.9 Q 2.8 2.9 3.3 2.1",
 }
 
---- 电量百分比文字（居中在环顶，原版用粗体圆角数字）
 local function percentSvg(percent, color)
     local text = tostring(percent)
     local scale = percent >= 100 and (6.2 / 7.2) or 1
@@ -229,7 +197,6 @@ local function percentSvg(percent, color)
     return table.concat(out), totalW
 end
 
---- 顶部缺口半角（度）：原版把“电源标记宽 5.3 / 文字宽”的两侧各留 1 单位
 local function gapHalfAngle(contentWidth)
     local ratio = math.min((contentWidth / 2 + 1) / RADIUS, 1)
     return math.deg(math.asin(ratio))
@@ -252,8 +219,7 @@ local function wifiSvg(wifi, ink, showWifi)
     end
 
     local out = {}
-    local ax, ay = 10, 13.3 -- 原版 apex (10, 6.7)（AppKit y 向上）→ SVG
-    -- 圆点（bar 1）
+    local ax, ay = 10, 13.3
     out[#out + 1] = string.format(
         '<circle cx="%s" cy="%s" r="1.15" fill="%s" fill-opacity="%s"/>',
         f(ax),
@@ -262,7 +228,6 @@ local function wifiSvg(wifi, ink, showWifi)
         colorOpacity(1)
     )
 
-    -- 两道弧（bar 2: r=3.3；bar 3: r=6.0），左右各 45°
     for _, spec in ipairs({ { 2, 3.3 }, { 3, 6.0 } }) do
         local bar, r = spec[1], spec[2]
         local dx = r * math.sin(math.rad(45))
@@ -283,7 +248,6 @@ local function wifiSvg(wifi, ink, showWifi)
     end
 
     if not connected then
-        -- 断网斜线：原版 (6.6,12.6) → (13.8,5.8)
         local sx, sy = p(6.6, 12.6)
         local ex, ey = p(13.8, 5.8)
         out[#out + 1] = string.format(
@@ -297,8 +261,6 @@ local function wifiSvg(wifi, ink, showWifi)
     end
     return table.concat(out)
 end
-
--- ── 音量点 ───────────────────────────────────────────────────────────────
 
 local function volumeSvg(volume, muted, color, showDots)
     if not showDots then
@@ -324,8 +286,6 @@ local function volumeSvg(volume, muted, color, showDots)
     return table.concat(out)
 end
 
--- ── 活动竖条（CPU 左、内存右，都在圆图标右侧） ──────────────────────────────
-
 local function roundedBarTrack(x, color)
     return string.format(
         '<rect x="%s" y="%s" width="%s" height="%s" rx="%s" fill="%s" fill-opacity="%s"/>',
@@ -339,7 +299,6 @@ local function roundedBarTrack(x, color)
     )
 end
 
---- 自下而上的填充：底角圆角、顶边平直（与原版 maskToBounds 的观感一致）
 local function roundedBarFill(x, level, color)
     level = math.max(0, math.min(1, tonumber(level) or 0))
     local h = math.max(2 * PT, BAR_HEIGHT * level)
@@ -384,19 +343,8 @@ local function roundedBarFill(x, level, color)
     return string.format('<path d="%s" fill="%s"/>', d, color)
 end
 
--- ── 组装 ───────────────────────────────────────────────────────────────────
-
---- 生成图标 SVG
 --- opts:
 ---   showGpu, showDisk, showCpu, showMem, showWifi, showVolume  bool
----   gpu, disk, cpu, mem   0..1 负载；对应的 *Color 为十六进制（条的颜色）
----   布局：左侧 GPU / 磁盘（外→内），中间圆图标，右侧 CPU / 内存（内→外）
----   volume          0..1；muted bool
----   dotColor        音量点颜色（十六进制，跟随屏幕亮度；默认跟随文字色）
----   wifi            { connected = bool, bars = 0..3 } 或 nil
----   battery         { percent, charging, plug, lowPower } 或 nil
----   palette         { on_surface, green, red, yellow } 十六进制
---- 返回 svg 文本、宽、高（20 网格单位；宽随活动条数量变化）
 function M.build(opts)
     opts = opts or {}
     local pal = opts.palette or {}
@@ -408,7 +356,6 @@ function M.build(opts)
     local battery = type(opts.battery) == "table" and opts.battery or nil
     local percent = battery and math.max(0, math.min(100, math.floor((tonumber(battery.percent) or 0) + 0.5))) or nil
 
-    -- 环的颜色与进度（原版 StatusIcon.ringTint / drawBattery）
     local ringColor = ink
     local ringFraction = 1
     if battery ~= nil then
@@ -422,7 +369,6 @@ function M.build(opts)
         end
     end
 
-    -- 环顶缺口：接通电源时宽 5.3（闪电/插头宽），用电池时按电量文字宽
     local hasGap = false
     local gap = { 0.5, 0.5 }
     local topContent = ""
@@ -451,7 +397,6 @@ function M.build(opts)
         end
     end
 
-    -- 活动条：左侧 GPU（最外）、磁盘（靠图标）；右侧 CPU（靠图标）、内存（原版顺序）
     local leftBars = {}
     if opts.showGpu ~= false then
         leftBars[#leftBars + 1] = { level = opts.gpu or 0, color = opts.gpuColor or ink }
@@ -469,7 +414,6 @@ function M.build(opts)
 
     local out = {}
 
-    -- 左侧竖条（从左到右：GPU、磁盘）
     for i, bar in ipairs(leftBars) do
         local x = (i - 1) * (BAR_WIDTH + BAR_GAP)
         out[#out + 1] = roundedBarTrack(x, ink)
@@ -480,15 +424,11 @@ function M.build(opts)
         leftWidth = #leftBars * BAR_WIDTH + (#leftBars - 1) * BAR_GAP + BAR_LEADING
     end
 
-    -- 圆图标（内部仍用 0..20 的网格坐标，整体右移 leftWidth）
     local iconParts = {}
-    -- 电池环：先轨道（0.28 透明度），再进度（彩色/文字色）
     iconParts[#iconParts + 1] = ringStroke(1, ink, DIM, gap, hasGap)
     iconParts[#iconParts + 1] = ringStroke(ringFraction, ringColor, 1, gap, hasGap)
     iconParts[#iconParts + 1] = topContent
-    -- 环内 Wi-Fi
     iconParts[#iconParts + 1] = wifiSvg(opts.wifi, ink, opts.showWifi ~= false)
-    -- 底部音量点
     iconParts[#iconParts + 1] = volumeSvg(opts.volume or 0, opts.muted == true, opts.dotColor or ink, opts.showVolume ~= false)
     if leftWidth > 0 then
         out[#out + 1] = string.format('<g transform="translate(%s 0)">%s</g>', f(leftWidth), table.concat(iconParts))
@@ -496,7 +436,6 @@ function M.build(opts)
         out[#out + 1] = table.concat(iconParts)
     end
 
-    -- 右侧竖条（从左到右：CPU、内存）
     local width = leftWidth + SIDE
     if #rightBars > 0 then
         local x = leftWidth + SIDE + BAR_LEADING

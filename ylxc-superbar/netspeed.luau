@@ -1,13 +1,8 @@
 --!nocheck
--- ══════════════════════════════════════════════════════════════════════════
--- netspeed.luau —— 实时网速条（LuckyBar 的黑色网速条在 Linux 上的对应物）
---
--- 单独的栏组件，按需添加到栏里。显示 ↓ 下载 / ↑ 上传，单位 K、M 即 KB/s、MB/s；
--- 数据来自 service 的快照（systemStats 的净速率，或 /proc/net/dev 的差值）。
--- 可在设置里分别关掉上传或下载。
--- ══════════════════════════════════════════════════════════════════════════
+-- SuperBar network speed bar widget: shows download/upload rates from the shared
+-- service snapshot. Add it to the bar separately from the main icon widget.
 
-local lb = require("./lib/luckybar.luau")
+local lb = require("./lib/superbar.luau")
 
 local snap = noctalia.state.get(lb.SNAP_KEY) or {}
 
@@ -84,7 +79,7 @@ function update()
 end
 
 function onClick()
-    noctalia.togglePanel("ylxc/luckybar:panel")
+    noctalia.togglePanel("ylxc/superbar:panel")
 end
 
 function onRightClick()
@@ -95,6 +90,6 @@ function onIpc(event, _payload)
     if event == "refresh" or event == "poke" then
         pcall(noctalia.state.set, lb.POKE_KEY, os.time())
     elseif event == "panel" then
-        noctalia.togglePanel("ylxc/luckybar:panel")
+        noctalia.togglePanel("ylxc/superbar:panel")
     end
 end

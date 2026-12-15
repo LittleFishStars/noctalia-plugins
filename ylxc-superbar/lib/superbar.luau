@@ -1,39 +1,21 @@
 --!nocheck
--- ══════════════════════════════════════════════════════════════════════════
--- lib/luckybar.luau —— LuckyBar 的共享逻辑
---
--- bar.luau / netspeed.luau / panel.luau / service.luau 共用：
---   * 设置读取（noctalia.getConfig 只收一个参数、没有默认值，统一在这里兜底）
---   * 单位换算：bytes() 给面板，rate() 给栏上的网速（1024 进制，K/M 即 KB/s、MB/s）
---   * 图标量化：bars() / signalBars() / volumeDots()
---   * 命令输出解析：parseVolume / parseWifiList / parseMeminfo / parseNetDev / parseProcCpu
---
--- 数据来源（Linux，不依赖 macOS 的 CoreWLAN/CoreAudio/IOKit）：
---   电池与交流电源  /sys/class/power_supply/BAT*/、ACMains/../online
---   音量            wpctl get-volume @DEFAULT_AUDIO_SINK@
---   Wi-Fi           nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list
---   CPU/内存/网速   noctalia.systemStats()，宿主关闭监控时回退 /proc
--- ══════════════════════════════════════════════════════════════════════════
+-- Shared helpers for SuperBar entries: settings fallbacks, formatting, colour
+-- helpers (battery ring and screen-brightness volume dot colour) and parsers for
+-- wpctl, nmcli, /proc/meminfo, /proc/net/dev, /proc/stat and /proc/pressure.
 
 local M = {}
 
--- 跨入口共享状态键
-M.SNAP_KEY = "luckybar.snap" -- service → 栏组件 / 面板
-M.POKE_KEY = "luckybar.poke" -- 面板 → service（立刻重新采样）
+M.SNAP_KEY = "superbar.snap"
+M.POKE_KEY = "superbar.poke"
 
--- 语义色（与 LuckyBar 一致：外接电源绿、低电量红），面板与 SVG 共用
--- 语义色（对齐 macOS 系统色：外接电源绿、低电量模式黄、低电量红、告急橙）
 M.GREEN = "#34c759"
 M.YELLOW = "#ffcc00"
 M.RED = "#ff3b30"
 M.ORANGE = "#ff9500"
 
--- 音量点随屏幕亮度的颜色阶梯：暗黄 → 亮黄 → 白
 M.BRIGHT_DIM = "#7a5a00"
 M.BRIGHT_MID = "#ffcc00"
 M.BRIGHT_MAX = "#ffffff"
-
--- ── 设置读取 ───────────────────────────────────────────────────────────────
 
 local function raw(key)
     local ok, value = pcall(noctalia.getConfig, key)
@@ -43,7 +25,6 @@ local function raw(key)
     return value
 end
 
---- 字符串设置；空串按「未设置」处理
 function M.text(key, default)
     local value = raw(key)
     if type(value) ~= "string" or value == "" then
@@ -52,7 +33,6 @@ function M.text(key, default)
     return value
 end
 
---- 布尔设置；兼容字符串 / 数字形式
 function M.flag(key, default)
     local value = raw(key)
     if type(value) == "boolean" then
@@ -72,7 +52,6 @@ function M.flag(key, default)
     return default
 end
 
---- 数字设置；兼容字符串形式的数字
 function M.number(key, default)
     local value = raw(key)
     if type(value) == "number" then
@@ -84,8 +63,6 @@ function M.number(key, default)
     end
     return default
 end
-
--- ── 通用 ───────────────────────────────────────────────────────────────────
 
 function M.trim(s)
     if type(s) ~= "string" then
@@ -114,7 +91,6 @@ function M.round(v)
     return math.floor(v + 0.5)
 end
 
---- 翻译（缺键时回落到 fallback，不把键名原样显示给用户）
 function M.tr(key, fallback)
     local ok, value = pcall(noctalia.tr, key)
     if ok and type(value) == "string" and value ~= "" and value ~= key then
@@ -123,11 +99,8 @@ function M.tr(key, fallback)
     return fallback or key
 end
 
--- ── 格式化 ─────────────────────────────────────────────────────────────────
-
 local BYTE_UNITS = { "B", "K", "M", "G", "T" }
 
---- 字节数 → 人类可读（1024 进制）；小于 10 时保留一位小数（9.8G / 12G）
 function M.bytes(value)
     if type(value) ~= "number" or value < 0 then
         return "--"
@@ -147,7 +120,6 @@ function M.bytes(value)
     return string.format("%d%s", M.round(scaled), BYTE_UNITS[index])
 end
 
---- 网速：紧凑写法（LuckyBar 里 K / M 就是 KB/s、MB/s），不带 “/s”
 function M.rate(value)
     if type(value) ~= "number" or value < 0 then
         return "0B"
@@ -167,7 +139,6 @@ function M.rate(value)
     return string.format("%d%s", M.round(scaled), BYTE_UNITS[index])
 end
 
---- 时长（分钟）→ "2h 05m" / "45m"
 function M.duration(minutes)
     if type(minutes) ~= "number" or minutes <= 0 then
         return ""
@@ -181,9 +152,6 @@ function M.duration(minutes)
     return string.format("%dm", mins)
 end
 
--- ── 图标量化（0..n 个亮块） ────────────────────────────────────────────────
-
---- 0..1 → 0..3 根柱子（CPU / 内存）
 function M.bars(fraction)
     if type(fraction) ~= "number" then
         return 0
@@ -195,7 +163,6 @@ function M.bars(fraction)
     return M.clamp(math.ceil(fraction * 3), 0, 3)
 end
 
---- 音量 → 0..4 个点；静音时全部熄灭
 function M.volumeDots(level, muted)
     if muted then
         return 0
@@ -210,7 +177,6 @@ function M.volumeDots(level, muted)
     return M.clamp(math.ceil(level * 4), 0, 4)
 end
 
---- Wi-Fi 信号（0..100）→ 0..3 条弧；0 表示没有连接
 function M.signalBars(signal)
     if type(signal) ~= "number" or signal <= 0 then
         return 0
@@ -224,9 +190,6 @@ function M.signalBars(signal)
     return 1
 end
 
--- ── 状态文案 ───────────────────────────────────────────────────────────────
-
---- 电池状态（与 payload 里的 status 字段对应）
 function M.batteryStatusText(battery)
     if type(battery) ~= "table" then
         return M.tr("battery_unknown", "Unknown")
@@ -238,7 +201,6 @@ function M.batteryStatusText(battery)
         return M.tr("battery_full", "Fully charged")
     end
     if battery.ac == true and (battery.status == "Discharging" or battery.status == "Not charging") then
-        -- 插着电但没在充电（例如已到充电上限）：不显示成「使用电池」
         return M.tr("battery_plugged", "Plugged in")
     end
     if battery.status == "Not charging" then
@@ -250,7 +212,6 @@ function M.batteryStatusText(battery)
     return M.tr("battery_unknown", "Unknown")
 end
 
---- 电池颜色：外接电源绿，20% 及以下红，其余跟随主题文字色
 function M.batteryColor(battery, onSurface, green, red)
     if type(battery) ~= "table" then
         return onSurface
@@ -267,10 +228,7 @@ function M.batteryColor(battery, onSurface, green, red)
     return onSurface
 end
 
--- ── 命令输出解析（纯函数，tests/ 里直接测）──────────────────────────────────
-
 --- `wpctl get-volume @DEFAULT_AUDIO_SINK@`
---- 输出形如 "Volume: 0.42" 或 "Volume: 0.42 [MUTED]"
 function M.parseVolume(stdout)
     if type(stdout) ~= "string" then
         return nil
@@ -286,7 +244,6 @@ function M.parseVolume(stdout)
 end
 
 --- `LC_ALL=C nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list`
---- 每行 `*:SSID:74:WPA2`（在用）或 ` :SSID:74:`（未用），SSID 里的冒号会被转义成 `\:`
 function M.parseWifiList(stdout)
     local out = {}
     if type(stdout) ~= "string" then
@@ -364,7 +321,6 @@ function M.parseMeminfo(text)
     }
 end
 
---- /proc/net/dev → 除 lo 外的累计收发字节 { rx, tx }（速率由调用方做差）
 function M.parseNetDev(text)
     if type(text) ~= "string" then
         return nil
@@ -388,7 +344,6 @@ function M.parseNetDev(text)
     return { rx = rx, tx = tx }
 end
 
---- /proc/stat 第一行 → { total, idle }（累计值，调用方做差算 CPU 使用率）
 function M.parseProcCpu(text)
     if type(text) ~= "string" then
         return nil
@@ -415,8 +370,6 @@ function M.parseProcCpu(text)
     return { total = total, idle = idle }
 end
 
---- /proc/pressure/memory → 内存压力等级 1/2/4（对齐原版 macOS memory pressure 的用法）
---- 取 some avg10：<10 正常（1），10–30 偏高（2），≥30 告急（4）
 function M.parseMemPressure(text)
     if type(text) ~= "string" then
         return nil
@@ -438,8 +391,6 @@ function M.parseMemPressure(text)
     return 1
 end
 
--- ── 屏幕亮度 → 音量点颜色 ───────────────────────────────────────────────────
-
 local function hexChannels(hex)
     return tonumber(hex:sub(2, 3), 16) or 0,
         tonumber(hex:sub(4, 5), 16) or 0,
@@ -458,7 +409,6 @@ local function mixHex(from, to, t)
     )
 end
 
---- 屏幕亮度 0..1 → 音量点颜色：0 暗黄、0.5 亮黄、1 白（线性插值）
 function M.brightnessColor(level)
     level = M.clamp(tonumber(level) or 1, 0, 1)
     if level <= 0.5 then

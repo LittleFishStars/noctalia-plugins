@@ -15,7 +15,7 @@
 | `ylxc-qweather` | QWeather | 1.0.0 | 和风天气：实况、逐小时、7 天预报、预警、空气质量、生活指数 |
 | `ylxc-translator` | Translator | 1.0.0 | 启动器翻译搜索源，调用大模型翻译 |
 | `ylxc-yangfan` | 扬帆云流量 | 1.0.0 | 机场面板剩余流量与天数，令牌失效时自动重新登录 |
-| `ylxc-luckybar` | LuckyBar | 0.1.0 | 合成栏图标（电池环内嵌 Wi-Fi、底部音量点、左侧 GPU/磁盘、右侧 CPU/内存竖条）+ 网速组件 + 详情面板 |
+| `ylxc-superbar` | SuperBar | 1.0.0 | 合成栏图标（电池环内嵌 Wi-Fi、底部音量点、左侧 GPU/磁盘、右侧 CPU/内存竖条）+ 网速组件 + 详情面板 |
 
 ## 目录结构
 

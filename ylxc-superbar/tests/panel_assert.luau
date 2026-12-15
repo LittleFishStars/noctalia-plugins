@@ -1,7 +1,6 @@
 --!nocheck
--- panel.luau（详情面板）的渲染与操作断言
 
-setState("luckybar.snap", {
+setState("superbar.snap", {
     t = os.time(),
     cpu = 12,
     cpuTemp = 48,
@@ -41,7 +40,6 @@ contains(text, "Wi-Fi", "panel wifi")
 contains(text, "YlxcRouter · 74%", "panel wifi current")
 contains(text, "CMCC", "panel wifi list")
 contains(text, "OpenCafe", "panel wifi list open network")
--- 面板顶部整条标题栏已移除：没有顶部图标、没有刷新/关闭按钮
 ok(findNode(panels.tree, function(n)
     return n.type == "image"
 end) == nil, "no header image")
@@ -51,9 +49,8 @@ end) == nil, "no header spacer box")
 ok(findNode(panels.tree, function(n)
     return n.type == "button" and n.props and n.props.glyph == "close"
 end) == nil, "no close button")
-ok(collectText(panels.tree):find("概览", 1, true) ~= nil or collectText(panels.tree):find("Overview", 1, true) ~= nil, "overview remains")
+ok(collectText(panels.tree):find("Overview", 1, true) ~= nil, "overview remains")
 
--- 概览每项一行：图标 · 名称 · 占用条 · 百分比，不再有温度/已用总量/交换/剩余时间等明细行
 local function metricRow(name)
     return findNode(panels.tree, function(n)
         return n.type == "row"
@@ -95,7 +92,6 @@ local networkRow = findNode(panels.tree, function(n)
 end)
 ok(networkRow ~= nil, "network row present")
 
--- 概览顺序：CPU、内存、存储、电池、亮度、网络（网络在最后）
 local overviewOrder = {}
 local function metricName(row)
     if row.type ~= "row" or type(row.children) ~= "table" then
@@ -128,7 +124,6 @@ ok(not text:find("used ", 1, true), "no used/total detail line")
 ok(not text:find("Swap", 1, true), "no swap detail line")
 ok(not text:find("On battery", 1, true), "no battery status detail line")
 
--- 打开面板时发起了刷新命令
 local function called(needle)
     for _, cmd in ipairs(commandCalls) do
         if cmd:find(needle, 1, true) then
@@ -140,9 +135,8 @@ end
 ok(called("nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list"), "panel refreshes wifi")
 ok(called("pactl -f json list sinks"), "panel refreshes sinks")
 ok(called("pactl get-default-sink"), "panel reads default sink")
-ok(stateTable["luckybar.poke"] ~= nil, "panel pokes service on open")
+ok(stateTable["superbar.poke"] ~= nil, "panel pokes service on open")
 
--- 输出设备列表可折叠：折叠只藏列表，音量滑块仍在
 local toggleOutputs = findNode(panels.tree, function(n)
     return n.props and n.props.key == "toggle-outputs"
 end)
@@ -167,7 +161,6 @@ ok(findNode(panels.tree, function(n)
     return n.props and n.props.key == "sink-sink-hdmi"
 end) ~= nil, "outputs shown again when expanded")
 
--- Wi-Fi 网络列表可折叠：折叠只藏列表，当前连接与重新扫描按钮仍在
 local toggleWifi = findNode(panels.tree, function(n)
     return n.props and n.props.key == "toggle-wifi"
 end)
@@ -189,7 +182,6 @@ ok(findNode(panels.tree, function(n)
     return n.props and n.props.key == "wifi-OpenCafe"
 end) ~= nil, "wifi list shown again when expanded")
 
--- 当前输出设备标为 Active，点击另一个设备切换默认输出
 local sinkRow = findNode(panels.tree, function(n)
     return n.props and n.props.key == "sink-sink-hdmi"
 end)
@@ -198,7 +190,6 @@ commandCalls = {}
 sinkRow.props.onClick()
 ok(called("pactl set-default-sink sink-hdmi"), "clicking a sink switches default output")
 
--- 音量滑块：拖动时只更新本地预览，结束时提交
 local slider = findNode(panels.tree, function(n)
     return n.type == "slider"
 end)
@@ -212,7 +203,6 @@ ok(not called("set-volume"), "drag does not spawn a process per step")
 slider.props.onDragEnd()
 ok(called("wpctl set-volume @DEFAULT_AUDIO_SINK@ 55%"), "drag end commits volume")
 
--- 静音按钮
 local muteButton = findNode(panels.tree, function(n)
     return n.type == "button" and n.props and n.props.tooltip == "Mute"
 end)
@@ -225,7 +215,6 @@ local unmuteButton = findNode(panels.tree, function(n)
 end)
 ok(unmuteButton ~= nil, "mute button flips tooltip to Unmute")
 
--- Wi-Fi：点开放网络直接连接
 local openRow = findNode(panels.tree, function(n)
     return n.props and n.props.key == "wifi-OpenCafe"
 end)
@@ -234,7 +223,6 @@ commandCalls = {}
 openRow.props.onClick()
 ok(called("nmcli device wifi connect OpenCafe"), "open wifi connects without password")
 
--- Wi-Fi：加密网络首次连接失败（要求密码）后展开密码输入框
 local secretRow = findNode(panels.tree, function(n)
     return n.props and n.props.key == "wifi-SecretNet"
 end)
@@ -254,10 +242,9 @@ ok(connectButton ~= nil, "connect button exists")
 connectButton.props.onClick()
 ok(called("nmcli device wifi connect SecretNet password hunter2"), "password passed as argv to nmcli")
 
--- 关闭面板
 onClose()
 local treeBefore = panels.tree
-setState("luckybar.snap", {
+setState("superbar.snap", {
     t = os.time(),
     cpu = 99,
     ram = { usagePercent = 99, usedMb = 1, totalMb = 100 },
