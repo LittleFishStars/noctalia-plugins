@@ -25,34 +25,6 @@ onOpen({})
 
 ok(panels.tree ~= nil, "panel renders a tree")
 local text = collectText(panels.tree)
-ok(not text:find("LuckyBar", 1, true), "no text title in header")
-local headerImage = findNode(panels.tree, function(n)
-    return n.type == "image"
-end)
-ok(headerImage ~= nil, "header uses a large combined icon")
-contains(headerImage.props.path, "/data/icons/", "header icon written under plugin data dir")
-local headerSvg = fs[headerImage.props.path]
-ok(type(headerSvg) == "string" and headerSvg:find("<svg", 1, true) ~= nil, "header icon svg exists")
-eq(headerImage.props.height, 40, "header icon is larger than bar icon")
-ok(headerImage.props.width >= 80, "header icon keeps aspect ratio")
-contains(headerSvg, "A 8.700 8.700", "header icon has battery ring")
-contains(headerSvg, "translate(", "header icon includes composed geometry")
--- 标题图标水平居中：左占位 84、中间 flexGrow=1 居中容器、右侧按钮组
-local headerRow = findNode(panels.tree, function(n)
-    return n.type == "row"
-        and #n.children == 3
-        and n.children[1].type == "box"
-        and n.children[1].props.width == 84
-        and n.children[2].type == "row"
-        and n.children[2].props.justify == "center"
-        and n.children[3].type == "row"
-        and #n.children[3].children == 2
-end)
-ok(headerRow ~= nil, "header row centers the large icon")
-eq(headerRow.children[2].children[1].type, "image", "centered cell holds the header icon")
-eq(headerRow.children[2].props.flexGrow, 1, "center cell expands")
-eq(headerRow.children[3].children[1].props.glyph, "refresh", "refresh button on right")
-eq(headerRow.children[3].children[2].props.glyph, "close", "close button on right")
 contains(text, "CPU", "panel cpu")
 contains(text, "12%", "panel cpu value")
 contains(text, "Memory", "panel memory")
@@ -69,6 +41,17 @@ contains(text, "Wi-Fi", "panel wifi")
 contains(text, "YlxcRouter · 74%", "panel wifi current")
 contains(text, "CMCC", "panel wifi list")
 contains(text, "OpenCafe", "panel wifi list open network")
+-- 面板顶部整条标题栏已移除：没有顶部图标、没有刷新/关闭按钮
+ok(findNode(panels.tree, function(n)
+    return n.type == "image"
+end) == nil, "no header image")
+ok(findNode(panels.tree, function(n)
+    return n.type == "box" and n.props and n.props.width == 84
+end) == nil, "no header spacer box")
+ok(findNode(panels.tree, function(n)
+    return n.type == "button" and n.props and n.props.glyph == "close"
+end) == nil, "no close button")
+ok(collectText(panels.tree):find("概览", 1, true) ~= nil or collectText(panels.tree):find("Overview", 1, true) ~= nil, "overview remains")
 
 -- 概览每项一行：图标 · 名称 · 占用条 · 百分比，不再有温度/已用总量/交换/剩余时间等明细行
 local function metricRow(name)
