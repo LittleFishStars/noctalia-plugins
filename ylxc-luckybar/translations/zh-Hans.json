@@ -1,0 +1,90 @@
+{
+  "battery_charging": "充电中",
+  "battery_discharging": "使用电池",
+  "battery_full": "已充满",
+  "battery_not_charging": "已接通电源，未充电",
+  "battery_plugged": "已接通电源",
+  "battery_unknown": "未知",
+  "panel_active": "当前使用",
+  "panel_battery": "电池",
+  "panel_close": "关闭",
+  "panel_connect_failed": "连接失败",
+  "panel_connected": "已连接",
+  "panel_cpu": "CPU",
+  "panel_disk": "存储",
+  "panel_error_start": "启动命令失败",
+  "panel_error_switch": "切换输出设备失败",
+  "panel_loading": "加载中…",
+  "panel_mem": "内存",
+  "panel_mute": "静音",
+  "panel_network": "网络",
+  "panel_no_outputs": "没有找到音频输出设备",
+  "panel_no_pactl": "pactl 不可用",
+  "panel_outputs": "输出设备",
+  "panel_overview": "概览",
+  "panel_refresh": "刷新",
+  "panel_scan_failed": "扫描失败",
+  "panel_swap": "交换",
+  "panel_temperature": "温度 %d°C",
+  "panel_time_full": "还需 %s 充满",
+  "panel_time_left": "剩余 %s",
+  "panel_title": "LuckyBar",
+  "panel_unmute": "取消静音",
+  "panel_used_of": "已用 %s / 共 %s",
+  "panel_volume": "音量",
+  "panel_wifi": "Wi-Fi",
+  "panel_wifi_cancel": "取消",
+  "panel_wifi_connect": "连接",
+  "panel_wifi_connecting": "正在连接…",
+  "panel_wifi_no_nmcli": "NetworkManager（nmcli）不可用",
+  "panel_wifi_none": "没有找到网络",
+  "panel_wifi_not_connected": "未连接",
+  "panel_wifi_password": "%s 的密码",
+  "panel_wifi_rescan": "重新扫描",
+  "panel_wifi_scanning": "正在扫描网络…",
+  "settings": {
+    "icon_height": {
+      "description": "合成图标在栏内的高度（10–28 像素），宽度按比例自动计算。",
+      "label": "图标高度（像素）"
+    },
+    "show_cpu_bars": {
+      "description": "在合成图标左侧显示 CPU 活动柱。",
+      "label": "CPU 柱"
+    },
+    "show_mem_bars": {
+      "description": "在合成图标右侧显示内存柱；占用率高时会变成橙色或红色。",
+      "label": "内存柱"
+    },
+    "show_speed_rx": {
+      "description": "在网速组件里显示下载速率。",
+      "label": "显示下载速度"
+    },
+    "show_speed_tx": {
+      "description": "在网速组件里显示上传速率。",
+      "label": "显示上传速度"
+    },
+    "show_volume_dots": {
+      "description": "在电池环右侧显示四个音量点。",
+      "label": "音量点"
+    },
+    "show_wifi": {
+      "description": "在电池环中间画 Wi-Fi 信号。",
+      "label": "Wi-Fi 信号"
+    }
+  },
+  "tt_battery": "电池",
+  "tt_cpu": "CPU",
+  "tt_download": "下载",
+  "tt_hint": "左键：详情 · 右键：刷新",
+  "tt_mem": "内存",
+  "tt_mem_value": "%s / %s (%d%%)",
+  "tt_net": "网络",
+  "tt_net_value": "↓ %s/s ↑ %s/s",
+  "tt_time_left": "剩余 %s",
+  "tt_until_full": "还需 %s 充满",
+  "tt_upload": "上传",
+  "tt_volume": "音量",
+  "tt_wifi": "Wi-Fi",
+  "volume_muted": "已静音",
+  "wifi_not_connected": "未连接"
+}

@@ -1,0 +1,264 @@
+--!nocheck
+-- ══════════════════════════════════════════════════════════════════════════
+-- bar.luau —— 栏上的合成图标（LuckyBar 本体）
+--
+-- 图标从左到右：CPU 柱 · 电池环（环内是 Wi-Fi，充电时环顶有闪电）· 音量点 · 内存柱。
+-- 图标按当前快照生成 SVG，写进插件数据目录后交给 ui.image 渲染；同样的图标内容
+-- 只写一次（按内容哈希命名），旧文件按 48 个上限轮换删除。
+--
+-- 交互（设置 → 栏组件手势里可改绑）：
+--   左键：打开详情面板
+--   右键：立刻让 service 重新采样（立刻刷新）
+--   滚轮：切换显示（无）
+-- ══════════════════════════════════════════════════════════════════════════
+
+local lb = require("./lib/luckybar.luau")
+local icon = require("./lib/icon.luau")
+
+local MAX_FILES = 48
+
+local snap = noctalia.state.get(lb.SNAP_KEY) or {}
+local iconDir = nil
+local files = {}
+
+-- ── 图标文件 ───────────────────────────────────────────────────────────────
+
+local function instanceDir()
+    if iconDir ~= nil then
+        return iconDir
+    end
+    local ok, dir = pcall(noctalia.pluginDataDir)
+    if not ok or type(dir) ~= "string" or dir == "" then
+        return nil
+    end
+    -- 每个组件实例一个子目录（不同显示器可能有多个实例）；目录名用表地址，进程内唯一
+    local id = tostring({}):gsub("[^%w]", "")
+    iconDir = dir .. "/icons/" .. id
+    local okMkdir = pcall(noctalia.mkdirAll, iconDir)
+    if not okMkdir then
+        iconDir = nil
+        return nil
+    end
+    -- 上次残留（同地址被复用）先清掉
+    local okList, existing = pcall(noctalia.listDir, iconDir)
+    if okList and type(existing) == "table" then
+        for _, name in ipairs(existing) do
+            pcall(noctalia.removeFile, iconDir .. "/" .. name)
+        end
+    end
+    return iconDir
+end
+
+local function svgFile(svg)
+    local dir = instanceDir()
+    if dir == nil then
+        return nil
+    end
+    local hash = 5381
+    for i = 1, #svg do
+        hash = (hash * 33 + string.byte(svg, i)) % 2147483647
+    end
+    local path = string.format("%s/%d.svg", dir, hash)
+    local okExists, exists = pcall(noctalia.fileExists, path)
+    if not (okExists and exists) then
+        local okWrite, written = pcall(noctalia.writeFile, path, svg)
+        if not (okWrite and written) then
+            return nil
+        end
+        files[#files + 1] = path
+        if #files > MAX_FILES then
+            local old = table.remove(files, 1)
+            pcall(noctalia.removeFile, old)
+        end
+    end
+    return path
+end
+
+-- ── 主题色 ─────────────────────────────────────────────────────────────────
+
+local function roleColor(role, fallback)
+    local ok, value = pcall(noctalia.getColor, role)
+    if ok and type(value) == "string" and #value >= 7 then
+        return value:sub(1, 7)
+    end
+    return fallback
+end
+
+local function palette()
+    return {
+        on_surface = roleColor("on_surface", "#e6e6e6"),
+        accent = roleColor("on_surface", "#e6e6e6"),
+        tertiary = roleColor("tertiary", "#d29922"),
+        error = roleColor("error", "#f85149"),
+        green = lb.GREEN,
+    }
+end
+
+-- ── 提示文字 ───────────────────────────────────────────────────────────────
+
+local function batteryText(battery)
+    local percent = lb.round(battery.percent or 0)
+    local text = string.format("%d%% · %s", percent, lb.batteryStatusText(battery))
+    if type(battery.minutes) == "number" and battery.minutes > 0 then
+        local duration = lb.duration(battery.minutes)
+        if duration ~= "" then
+            if battery.charging then
+                text = text .. " · " .. string.format(lb.tr("tt_until_full", "%s until full"), duration)
+            else
+                text = text .. " · " .. string.format(lb.tr("tt_time_left", "%s left"), duration)
+            end
+        end
+    end
+    return text
+end
+
+local function wifiText(wifi)
+    if type(wifi) == "table" and type(wifi.ssid) == "string" and wifi.ssid ~= "" then
+        return string.format("%s · %d%%", wifi.ssid, lb.round(wifi.signal or 0))
+    end
+    return lb.tr("wifi_not_connected", "Not connected")
+end
+
+local function volumeText(volume)
+    if type(volume) ~= "table" then
+        return "--"
+    end
+    if volume.muted then
+        return lb.tr("volume_muted", "Muted")
+    end
+    return string.format("%d%%", lb.round((volume.level or 0) * 100))
+end
+
+local function buildTooltip()
+    local rows = {}
+    local function push(key, value)
+        if type(value) == "string" and value ~= "" then
+            rows[#rows + 1] = { key = lb.tr(key, key), value = value }
+        end
+    end
+
+    if type(snap.cpu) == "number" then
+        local text = string.format("%d%%", lb.round(snap.cpu))
+        if type(snap.cpuTemp) == "number" then
+            text = text .. string.format(" · %d°C", lb.round(snap.cpuTemp))
+        end
+        push("tt_cpu", text)
+    end
+    if type(snap.ram) == "table" then
+        local usedMb = tonumber(snap.ram.usedMb) or 0
+        local totalMb = tonumber(snap.ram.totalMb) or 0
+        local percent = tonumber(snap.ram.usagePercent) or 0
+        push(
+            "tt_mem",
+            string.format(
+                lb.tr("tt_mem_value", "%s / %s (%d%%)"),
+                lb.bytes(usedMb * 1048576),
+                lb.bytes(totalMb * 1048576),
+                lb.round(percent)
+            )
+        )
+    end
+    if type(snap.net) == "table" then
+        push(
+            "tt_net",
+            string.format(
+                lb.tr("tt_net_value", "↓ %s/s ↑ %s/s"),
+                lb.rate(tonumber(snap.net.rxBytesPerSec) or 0),
+                lb.rate(tonumber(snap.net.txBytesPerSec) or 0)
+            )
+        )
+    end
+    if type(snap.battery) == "table" then
+        push("tt_battery", batteryText(snap.battery))
+    end
+    push("tt_wifi", wifiText(snap.wifi))
+    push("tt_volume", volumeText(snap.volume))
+    push("tt_hint", lb.tr("tt_hint", "Left click: details · right click: refresh"))
+    return rows
+end
+
+-- ── 渲染 ───────────────────────────────────────────────────────────────────
+
+local function render()
+    local pal = palette()
+    local cpu = tonumber(snap.cpu) or 0
+    local ramPct = type(snap.ram) == "table" and (tonumber(snap.ram.usagePercent) or 0) or 0
+    local battery = type(snap.battery) == "table" and snap.battery or nil
+    local volume = type(snap.volume) == "table" and snap.volume or nil
+    local wifi = type(snap.wifi) == "table" and snap.wifi or nil
+
+    local memColor = pal.on_surface
+    if ramPct >= 90 then
+        memColor = pal.error
+    elseif ramPct >= 80 then
+        memColor = pal.tertiary
+    end
+
+    local batteryColor = lb.batteryColor(battery, pal.on_surface, pal.green, pal.error)
+
+    local svg, widthUnits, heightUnits = icon.build({
+        showCpu = lb.flag("show_cpu_bars", true),
+        showMem = lb.flag("show_mem_bars", true),
+        showWifi = lb.flag("show_wifi", true),
+        showVolume = lb.flag("show_volume_dots", true),
+        cpuBars = lb.bars(cpu / 100),
+        memBars = lb.bars(ramPct / 100),
+        memColor = memColor,
+        volumeDots = lb.volumeDots(volume and volume.level or 0, volume and volume.muted == true or false),
+        wifiBars = lb.signalBars(wifi and wifi.signal or 0),
+        battery = battery,
+        batteryColor = batteryColor,
+        palette = pal,
+    })
+
+    local path = svgFile(svg)
+    local height = lb.clamp(lb.round(lb.number("icon_height", 18)), 10, 28)
+    local width = math.max(1, lb.round(height * widthUnits / heightUnits))
+
+    local children = {}
+    if path ~= nil then
+        children[#children + 1] = ui.image({
+            key = "icon:" .. path,
+            path = path,
+            width = width,
+            height = height,
+            fit = "contain",
+        })
+    else
+        children[#children + 1] = ui.glyph({ name = "battery", size = 14 })
+    end
+
+    local container = barWidget.isVertical() and ui.column or ui.row
+    barWidget.render(container({ gap = 4, align = "center" }, children))
+    barWidget.setTooltip(buildTooltip())
+end
+
+-- ── 订阅与回调 ─────────────────────────────────────────────────────────────
+
+noctalia.state.watch(lb.SNAP_KEY, function(value)
+    if type(value) == "table" then
+        snap = value
+        render()
+    end
+end)
+
+function update()
+    noctalia.setUpdateInterval(1000)
+    render()
+end
+
+function onClick()
+    noctalia.togglePanel("ylxc/luckybar:panel")
+end
+
+function onRightClick()
+    pcall(noctalia.state.set, lb.POKE_KEY, os.time())
+end
+
+function onIpc(event, _payload)
+    if event == "refresh" or event == "poke" then
+        pcall(noctalia.state.set, lb.POKE_KEY, os.time())
+    elseif event == "panel" then
+        noctalia.togglePanel("ylxc/luckybar:panel")
+    end
+end

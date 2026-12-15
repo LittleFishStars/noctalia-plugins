@@ -1,0 +1,118 @@
+# ══════════════════════════════════════════════════════════════════════════
+# ylxc/luckybar —— LuckyBar 的 Linux / Noctalia 实现
+#
+# 一个合成栏图标：CPU 柱 · 电池环（环内 Wi-Fi，充电时环顶闪电）· 音量点 · 内存柱；
+# 另带一个可选的实时网速栏组件，左键打开详情面板（CPU / 内存 / 存储 / 电池 /
+# 网速 / 音量与输出设备 / Wi-Fi 列表与连接）。
+#
+#   bar.luau       栏图标（合成图标，SVG → ui.image）
+#   netspeed.luau  实时网速条（可选栏组件）
+#   service.luau   后台采样：sysfs 电池、wpctl 音量、nmcli Wi-Fi、systemStats
+#   panel.luau     详情面板（概览 + 音量 + Wi-Fi）
+#   lib/luckybar.luau   共享设置、格式化、解析
+#   lib/icon.luau       SVG 合成图标生成
+#
+# 本地校验：noctalia plugins lint ~/.local/share/noctalia/plugins/ylxc-luckybar
+# ══════════════════════════════════════════════════════════════════════════
+
+author = "ylxc"
+id = "ylxc/luckybar"
+name = "LuckyBar"
+description = "One combined bar icon for battery, Wi-Fi and volume, with live CPU and memory bars, network speed and a details panel."
+license = "MIT"
+version = "0.1.0"
+plugin_api = 26
+icon = "battery-charging"
+dependencies = []
+tags = ["system", "monitor", "bar", "panel"]
+
+# ── 插件级设置（栏组件、网速组件与面板共用） ──────────────────────────────
+
+[[setting]]
+key = "show_cpu_bars"
+type = "bool"
+default = true
+label_key = "settings.show_cpu_bars.label"
+description_key = "settings.show_cpu_bars.description"
+
+[[setting]]
+key = "show_mem_bars"
+type = "bool"
+default = true
+label_key = "settings.show_mem_bars.label"
+description_key = "settings.show_mem_bars.description"
+
+[[setting]]
+key = "show_wifi"
+type = "bool"
+default = true
+label_key = "settings.show_wifi.label"
+description_key = "settings.show_wifi.description"
+
+[[setting]]
+key = "show_volume_dots"
+type = "bool"
+default = true
+label_key = "settings.show_volume_dots.label"
+description_key = "settings.show_volume_dots.description"
+
+[[setting]]
+key = "icon_height"
+type = "int"
+default = 18
+min = 10
+max = 28
+label_key = "settings.icon_height.label"
+description_key = "settings.icon_height.description"
+
+[[setting]]
+key = "show_speed_rx"
+type = "bool"
+default = true
+label_key = "settings.show_speed_rx.label"
+description_key = "settings.show_speed_rx.description"
+
+[[setting]]
+key = "show_speed_tx"
+type = "bool"
+default = true
+label_key = "settings.show_speed_tx.label"
+description_key = "settings.show_speed_tx.description"
+
+# ── 栏组件：合成图标 ────────────────────────────────────────────────────────
+
+[[widget]]
+id = "icon"
+entry = "bar.luau"
+
+  [widget.actions]
+  left = "panel-toggle ylxc/luckybar:panel"
+  middle = "settings-open-widget"
+  right = "none"
+
+# ── 栏组件：实时网速条（可选） ──────────────────────────────────────────────
+
+[[widget]]
+id = "netspeed"
+entry = "netspeed.luau"
+
+  [widget.actions]
+  left = "panel-toggle ylxc/luckybar:panel"
+  middle = "settings-open-widget"
+  right = "none"
+
+# ── 后台服务：采样快照 ──────────────────────────────────────────────────────
+
+[[service]]
+id = "service"
+entry = "service.luau"
+
+# ── 详情面板 ────────────────────────────────────────────────────────────────
+
+[[panel]]
+id = "panel"
+entry = "panel.luau"
+width = 420
+height = 600
+placement = "floating"
+position = "center"
