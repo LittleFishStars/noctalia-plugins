@@ -12,6 +12,7 @@
 -- ══════════════════════════════════════════════════════════════════════════
 
 local lb = require("./lib/luckybar.luau")
+local iconLib = require("./lib/icon.luau")
 
 local open = false
 local outputsExpanded = true
@@ -29,6 +30,132 @@ local sinksLoading = false
 local audioError = nil
 local message = nil
 local pendingVolume = nil -- { level, at }
+
+-- ── 标题处的大号合成图标（与栏图标同一套几何） ────────────────────────────
+
+local headerIconDir = nil
+local headerIconFiles = {}
+
+local function roleColor(role, fallback)
+    local ok, value = pcall(noctalia.getColor, role)
+    if ok and type(value) == "string" and #value >= 7 then
+        return value:sub(1, 7)
+    end
+    return fallback
+end
+
+local function saveHeaderIcon(svg)
+    if headerIconDir == nil then
+        local ok, dir = pcall(noctalia.pluginDataDir)
+        if not ok or type(dir) ~= "string" or dir == "" then
+            return nil
+        end
+        local id = tostring({}):gsub("[^%w]", "")
+        headerIconDir = dir .. "/icons/panel-" .. id
+        local okMkdir = pcall(noctalia.mkdirAll, headerIconDir)
+        if not okMkdir then
+            headerIconDir = nil
+            return nil
+        end
+        local okList, existing = pcall(noctalia.listDir, headerIconDir)
+        if okList and type(existing) == "table" then
+            for _, name in ipairs(existing) do
+                pcall(noctalia.removeFile, headerIconDir .. "/" .. name)
+            end
+        end
+    end
+    local hash = 5381
+    for i = 1, #svg do
+        hash = (hash * 33 + string.byte(svg, i)) % 2147483647
+    end
+    local path = string.format("%s/%d.svg", headerIconDir, hash)
+    local okExists, exists = pcall(noctalia.fileExists, path)
+    if not (okExists and exists) then
+        local okWrite, written = pcall(noctalia.writeFile, path, svg)
+        if not (okWrite and written) then
+            return nil
+        end
+        headerIconFiles[#headerIconFiles + 1] = path
+        if #headerIconFiles > 24 then
+            local old = table.remove(headerIconFiles, 1)
+            pcall(noctalia.removeFile, old)
+        end
+    end
+    return path
+end
+
+local function buildHeaderIcon(s)
+    local ink = roleColor("on_surface", "#e6e6e6")
+    local pal = { on_surface = ink, green = lb.GREEN, red = lb.RED, yellow = lb.YELLOW }
+    local cpu = tonumber(s.cpu) or 0
+    local ramPct = type(s.ram) == "table" and (tonumber(s.ram.usagePercent) or 0) or 0
+    local gpuPct = type(s.gpu) == "table" and (tonumber(s.gpu.usagePercent) or 0) or 0
+    local diskPct = nil
+    local okDisk, diskStats = pcall(noctalia.diskStats, "/")
+    if okDisk and type(diskStats) == "table" then
+        diskPct = tonumber(diskStats.usagePercent)
+    end
+    local brightness = tonumber(s.brightness)
+    if brightness == nil then
+        brightness = 1
+    end
+    local volume = type(s.volume) == "table" and s.volume or {}
+    local wifi = type(s.wifi) == "table" and s.wifi or nil
+    local battery = type(s.battery) == "table" and s.battery or nil
+
+    local function tintByUsage(value, warn, crit)
+        if value >= crit then
+            return pal.red
+        end
+        if value >= warn then
+            return lb.ORANGE
+        end
+        return ink
+    end
+    local cpuColor = tintByUsage(cpu, 75, 90)
+    local gpuColor = tintByUsage(gpuPct, 75, 90)
+    local diskColor = ink
+    if diskPct ~= nil then
+        diskColor = tintByUsage(diskPct, 80, 90)
+    end
+    local memColor = ink
+    local pressure = tonumber(s.memPressure)
+    if pressure ~= nil then
+        if pressure >= 4 then
+            memColor = pal.red
+        elseif pressure >= 2 then
+            memColor = lb.ORANGE
+        end
+    elseif ramPct >= 90 then
+        memColor = pal.red
+    elseif ramPct >= 80 then
+        memColor = lb.ORANGE
+    end
+
+    local svg, widthUnits, heightUnits = iconLib.build({
+        gpu = lb.clamp(gpuPct / 100, 0, 1),
+        disk = lb.clamp((diskPct or 0) / 100, 0, 1),
+        cpu = lb.clamp(cpu / 100, 0, 1),
+        mem = lb.clamp(ramPct / 100, 0, 1),
+        gpuColor = gpuColor,
+        diskColor = diskColor,
+        cpuColor = cpuColor,
+        memColor = memColor,
+        volume = volume.level or 0,
+        muted = volume.muted == true,
+        dotColor = lb.brightnessColor(brightness),
+        wifi = { connected = wifi ~= nil, bars = lb.signalBars(wifi and wifi.signal or 0) },
+        battery = battery,
+        palette = pal,
+    })
+    local path = saveHeaderIcon(svg)
+    if path == nil then
+        return nil
+    end
+    local height = 40
+    local width = math.max(1, lb.round(height * widthUnits / heightUnits))
+    return path, width, height
+end
 
 local render -- 前向声明
 
@@ -617,26 +744,37 @@ render = function()
     end
 
     -- ── 总装 ──
-    local headerChildren = {
-        ui.glyph({ name = "activity", size = 16, color = "primary" }),
-        ui.label({ text = lb.tr("panel_title", "LuckyBar"), fontSize = 16, fontWeight = "bold", flexGrow = 1 }),
-        ui.button({
-            glyph = "refresh",
-            variant = "ghost",
-            tooltip = lb.tr("panel_refresh", "Refresh"),
-            onClick = function()
-                refreshAll()
-            end,
-        }),
-        ui.button({
-            glyph = "close",
-            variant = "ghost",
-            tooltip = lb.tr("panel_close", "Close"),
-            onClick = function()
-                panel.close()
-            end,
-        }),
-    }
+    -- 标题：大号合成图标（不再显示 LuckyBar 文字）
+    local headerPath, headerW, headerH = buildHeaderIcon(s)
+    local headerChildren = {}
+    if headerPath ~= nil then
+        headerChildren[#headerChildren + 1] = ui.image({
+            key = "header-icon:" .. headerPath,
+            path = headerPath,
+            width = headerW,
+            height = headerH,
+            fit = "contain",
+        })
+    else
+        headerChildren[#headerChildren + 1] = ui.glyph({ name = "activity", size = 24, color = "primary" })
+    end
+    headerChildren[#headerChildren + 1] = ui.spacer({ flexGrow = 1 })
+    headerChildren[#headerChildren + 1] = ui.button({
+        glyph = "refresh",
+        variant = "ghost",
+        tooltip = lb.tr("panel_refresh", "Refresh"),
+        onClick = function()
+            refreshAll()
+        end,
+    })
+    headerChildren[#headerChildren + 1] = ui.button({
+        glyph = "close",
+        variant = "ghost",
+        tooltip = lb.tr("panel_close", "Close"),
+        onClick = function()
+            panel.close()
+        end,
+    })
 
     local sections = {}
     sections[#sections + 1] = ui.column({ gap = 10, align = "stretch" }, {
