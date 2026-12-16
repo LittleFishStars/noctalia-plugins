@@ -40,13 +40,21 @@ local CATEGORIES = {
   }},
 }
 
+local categoryCache = {}
+
 local function detectCategory(name)
+  local cached = categoryCache[name]
+  if cached ~= nil then return cached end
   local lower = name:lower()
   for _, cat in ipairs(CATEGORIES) do
     for _, pat in ipairs(cat.patterns) do
-      if lower:find(pat) then return cat.name end
+      if lower:find(pat) then
+        categoryCache[name] = cat.name
+        return cat.name
+      end
     end
   end
+  categoryCache[name] = "Other"
   return "Other"
 end
 
@@ -140,30 +148,63 @@ function SsProvider.parse(stdout)
 end
 
 function SsProvider.scan(callback)
-  local out       = { tcp = "", udp = "" }
-  local remaining = 2
+  local ok = noctalia.runAsync("ss -Hltnup 2>/dev/null", function(r)
+    local lines = {}
+    for line in (r.stdout or ""):gmatch("[^\n]+") do
+      lines[#lines + 1] = line
+    end
+    local ports = {}
+    local index = 1
+    local BATCH = 64
 
-  local function finish(key, data)
-    out[key]   = data
-    remaining -= 1
-    if remaining > 0 then return end
-    callback(SsProvider.parse(out.tcp .. "\n" .. out.udp), nil)
-  end
+    local function processBatch()
+      local last = math.min(index + BATCH - 1, #lines)
+      for i = index, last do
+        local entries = parseSsLine(lines[i])
+        if entries then
+          for _, e in ipairs(entries) do
+            ports[#ports + 1] = e
+          end
+        end
+      end
+      index = last + 1
+      if index <= #lines then
+        if not noctalia.runAsync("true", function() processBatch() end) then
+          -- Fallback: finish synchronously if another yield cannot be scheduled.
+          for i = index, #lines do
+            local entries = parseSsLine(lines[i])
+            if entries then
+              for _, e in ipairs(entries) do ports[#ports + 1] = e end
+            end
+          end
+          callback(ports, nil)
+        end
+      else
+        callback(ports, nil)
+      end
+    end
 
-  if not noctalia.runAsync("ss -ltnp 2>/dev/null", function(r) finish("tcp", r.stdout or "") end) then
-    finish("tcp", "")
-  end
-  if not noctalia.runAsync("ss -lunp 2>/dev/null", function(r) finish("udp", r.stdout or "") end) then
-    finish("udp", "")
-  end
+    processBatch()
+  end)
+  if not ok then callback({}, nil) end
 end
 
 -- ── Publishing ────────────────────────────────────────────────────────────
+
+local lastSignature = nil
 
 local function publish(ports, err)
   if ports and #ports > 0 then
     table.sort(ports, function(a, b) return a.port < b.port end)
   end
+  local signatureParts = { tostring(err or ""), tostring(ports and #ports or 0) }
+  for _, p in ipairs(ports or {}) do
+    signatureParts[#signatureParts + 1] =
+      tostring(p.port) .. ":" .. tostring(p.proto) .. ":" .. tostring(p.pid) .. ":" .. tostring(p.name)
+  end
+  local signature = table.concat(signatureParts, "|")
+  if signature == lastSignature then return end
+  lastSignature = signature
   local tcpCount = 0
   for _, p in ipairs(ports or {}) do
     if p.proto == "tcp" then tcpCount += 1 end
